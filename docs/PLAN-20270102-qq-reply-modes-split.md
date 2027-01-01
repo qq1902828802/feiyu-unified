@@ -28,11 +28,13 @@
 - 叫名字
 - 拍一拍
 - 引用回复我
+- **主人说话**（`qq.ownerQQ`，可开关 `ownerWake`）
 - **15% 概率随机**
 - 历史漏消息补醒
 
 **不要**：关键词、提问（?/吗/呢）、模型手动 triggers、模型手动 active
 → `qq_set_wake_config` 删除；【活跃期】/【潜水·唤醒建议】提示词删除
+（「主人说话就叫醒」是**固定规则**，不是模型设的 triggers：发消息的 QQ 号 == `qq.ownerQQ` 就按直呼处理 → 绕过每日次数 / 最小间隔 / 收尾冷却。）
 
 **限额 / 冷却**
 - 单会话每天最多醒 **200**
@@ -73,6 +75,7 @@
 ### 4.2 保守回复模式字段（`advanced.socialV2.conservative.*`）
 
 - 直呼：`atMention` / `nameMention` / `poke` / `replyToSelf`（switch）
+- `ownerWake`（switch，默认开）：主人（`qq.ownerQQ`）说话就叫醒
 - `probability` 0.15
 - 限额：`maxWakesPerDay` 200 / `privateMaxWakesPerDay` 240 / `minWakeGapMs` 5000 / `directBypassGap` / `directBypassDay`
 - 限频：`maxWakePerMinute` 5 / `maxWakePerHour` 30
@@ -135,7 +138,7 @@
 - 路由：默认、perGroup 覆盖、非法值回退、私聊
 - 隔离：改 free 的参数不影响 conservative，反之亦然；两套 state key 互不读写
 - free：普通群消息 → 判断轮；直呼 → 完整 prompt；10 分钟 10 次限流；reply 30s 冷却；每日 45 元；**无 5% 概率**
-- conservative：@ / 名字 / 拍 / 引用 / 15% 概率 / 历史补醒；关键词、提问、triggers、active 不再唤醒；200 次、5s 间隔、5/30 限频、鱼群保护生效
+- conservative：@ / 名字 / 拍 / 引用 / **主人说话** / 15% 概率 / 历史补醒；关键词、提问、triggers、active 不再唤醒；200 次、5s 间隔、5/30 限频、鱼群保护生效
 - 迁移：旧 config → 新命名空间（幂等），旧 mode 值映射
 - settings：字段唯一、applySettingsPatch 能改新字段、perGroup 非法被拒
 - 全量 `tests/run-all.mjs`、eval、smoke，重载后实测
