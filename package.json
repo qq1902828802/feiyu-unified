@@ -20,6 +20,7 @@
     "client.js",
     "qq-tool-restrict.js",
     "lib",
+    "src",
     "vendor",
     "locale",
     "docs",
