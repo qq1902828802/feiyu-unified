@@ -135,9 +135,9 @@ node scripts/real-smoke.mjs --base http://127.0.0.1:<port> --data <dataDir>   # 
 - 凭据（`secrets.json`、`bili/credentials.json`）只保存在本机数据目录，不随仓库分发。
 - 自定义音色权重与训练素材因涉及角色/声音版权，不随仓库公开。
 
-## 打包发布
+## 执行更新方案
 
-新版打包发布流程见 [docs/PACKAGING.md](docs/PACKAGING.md)：一条命令生成 `SurfCore-main-v<版本>.zip`、`SurfCore-baimi-data-pack.zip`、`SurfCore-docs-v<版本>.zip` 和 `release-manifest.json`，再用 `scripts/publish-release.mjs` 上传 GitHub Release。
+新版执行更新方案见 [docs/执行更新方案.md](docs/执行更新方案.md)：一条命令生成 `SurfCore-main-v<版本>.zip`、`SurfCore-baimi-data-pack.zip`、`SurfCore-docs-v<版本>.zip` 和 `release-manifest.json`，再用 `scripts/publish-release.mjs` 上传 GitHub Release。
 
 ## License
 
