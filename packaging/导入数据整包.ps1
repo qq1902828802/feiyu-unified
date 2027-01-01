@@ -177,13 +177,13 @@ Write-Host '============================================================' -Foreg
 
 Info '定位数据整包'
 if (-not $DataPack) {
-  foreach ($pattern in @('大肥鱼白米数据包*.zip', '*数据整包*.zip', '*数据整包*.tar.gz')) {
+  foreach ($pattern in @('SurfCore-baimi-data-pack*.zip', '大肥鱼白米数据包*.zip', '*数据整包*.zip', '*数据整包*.tar.gz')) {
     $found = @(Get-ChildItem -LiteralPath $PkgRoot -Filter $pattern -File | Sort-Object Name -Descending)
     if ($found.Count -gt 0) { $DataPack = $found[0].FullName; break }
   }
 }
 if (-not $DataPack -or -not (Test-Path -LiteralPath $DataPack)) {
-  Fail '未找到数据整包（大肥鱼白米数据包.zip）。请把数据整包和本脚本放在同一目录，或用 -DataPack 指定。'
+  Fail '未找到数据整包（SurfCore-baimi-data-pack*.zip / 大肥鱼白米数据包*.zip）。请把数据整包和本脚本放在同一目录，或用 -DataPack 指定。'
   if (-not $Yes) { Read-Host '按回车退出' }
   exit 1
 }

@@ -248,11 +248,13 @@ Write-Host '============================================================' -Foreg
 
 Info '定位主包压缩包'
 if (-not $MainPack) {
-  $found = @(Get-ChildItem -LiteralPath $PkgRoot -Filter '*主包*.zip' -File | Sort-Object Name -Descending)
-  if ($found.Count -gt 0) { $MainPack = $found[0].FullName }
+  foreach ($pattern in @('SurfCore-main*.zip', '*主包*.zip')) {
+    $found = @(Get-ChildItem -LiteralPath $PkgRoot -Filter $pattern -File | Sort-Object Name -Descending)
+    if ($found.Count -gt 0) { $MainPack = $found[0].FullName; break }
+  }
 }
 if (-not $MainPack -or -not (Test-Path -LiteralPath $MainPack)) {
-  Write-Host "未找到主包压缩包（*主包*.zip）。请把主包 zip 和 安装.bat 放在同一目录，或用 -MainPack 指定。" -ForegroundColor Red
+  Write-Host "未找到主包压缩包（SurfCore-main*.zip / *主包*.zip）。请把主包 zip 和 安装.bat 放在同一目录，或用 -MainPack 指定。" -ForegroundColor Red
   exit 1
 }
 Ok "主包 = $MainPack"

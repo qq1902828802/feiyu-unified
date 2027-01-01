@@ -3,9 +3,12 @@
 🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴
 
 【快速上手：点哪个】
-1. 安装主包：右键「安装.bat」→ 以管理员身份运行
-2. 重启 DSH
-3. 导入白米数据（可选）：运行「导入数据整包.bat」
+1. 下载 Release 附件：SurfCore-main-v0.1.0.zip（主包）、SurfCore-baimi-data-pack.zip（数据包，可选）、
+   SurfCore-installers-v0.1.0.zip（安装脚本）、SurfCore-docs-v0.1.0.zip（文档）
+2. 把主包、数据包、安装脚本 zip 放在同一目录，解压 SurfCore-installers-v0.1.0.zip（得到 安装.bat、导入数据整包.bat 等）
+3. 安装主包：右键「安装.bat」→ 以管理员身份运行
+4. 重启 DSH
+5. 导入白米数据（可选）：运行「导入数据整包.bat」
 （.ps1 是脚本，不用直接点；.bat 会自动调用它们。卸载用「卸载.bat」。）
 
 SurfCore 一体版 — 使用说明
@@ -23,19 +26,18 @@ SurfCore 一体版 — 使用说明
 
 二、安装主包
 ------------
-成品目录里有：
-  插件介绍.txt / 使用说明.txt / 内容清单.txt
-  安装.bat / 安装.ps1
-  导入数据整包.bat / 导入数据整包.ps1
-  卸载.ps1
-  SurfCore一体版-主包-v0.1.0.zip
-  大肥鱼白米数据包.zip
+Release 附件（下载后放同一目录）：
+  SurfCore-main-v0.1.0.zip         主包（安装程序自动解压）
+  SurfCore-baimi-data-pack.zip     白米数据整包（可选，AES-256 加密）
+  SurfCore-installers-v0.1.0.zip   安装/导入/卸载脚本（解压后：安装.bat、安装.ps1、
+                                   导入数据整包.bat、导入数据整包.ps1、卸载.bat、卸载.ps1）
+  SurfCore-docs-v0.1.0.zip         文档（使用说明 / 插件介绍 / 内容清单）
 
-1. 把整个成品目录拷到目标机（建议放非系统盘）。
+1. 把上述附件下载到同一目录（建议非系统盘），把 SurfCore-installers-v0.1.0.zip 解压到该目录。
 2. 右键「安装.bat」→ 以管理员身份运行（也可以 PowerShell 执行：
    powershell -ExecutionPolicy Bypass -File .\安装.ps1 [-ProfileDir 路径] [-DataDir 路径] [-AppDir 路径]）。
    脚本会：
-   - 在脚本同目录找主包 zip（也可用 -MainPack 指定）；
+   - 在脚本同目录找主包 zip（SurfCore-main*.zip 或 *主包*.zip；也可用 -MainPack 指定）；
    - 自动解压主包到 %USERPROFILE%\.dsh\surfcore-unified-app（旧程序目录自动改名备份）；
    - 用主包 manifest.json 校验解压后的文件（有 node 时；无 node 跳过）；
    - 自动探测 DSH 安装目录与 profile（找不到会让你手动指定）；
@@ -56,7 +58,7 @@ SurfCore 一体版 — 使用说明
 
 三、导入白米数据整包（可选）
 ----------------------------
-数据整包文件「大肥鱼白米数据包.zip」是白米的完整数据
+数据整包文件「SurfCore-baimi-data-pack.zip」（大肥鱼白米数据包）是白米的完整数据
 （AES-256 加密，压缩包不含凭据、state.db、梗百科词库、唱歌试听）：
 - 白米（char-xiaojingyu）人设卡、全部记忆（含 .bak / vector-backup 旧备份）、日记 43 篇、
   B站记忆 115 条、轻量记忆/收尾摘要、身份对齐、宠物记忆
@@ -66,7 +68,7 @@ SurfCore 一体版 — 使用说明
 （梗百科词库、唱歌试听、state.db 在主包里，数据整包不重复带；导入不会覆盖主包的 state.db）
 
 导入方式（二选一）：
-1. 运行同目录的「导入数据整包.bat」（数据整包放同目录；也可 -DataPack 指定路径）。
+1. 运行同目录的「导入数据整包.bat」（脚本自动找同目录的 SurfCore-baimi-data-pack*.zip；也可 -DataPack 指定路径）。
    脚本会要求输入压缩包密码，自带解压/合并流程：
    调用已安装插件里的 import-data-pack.mjs（找不到 node 时用 WinRAR/7-Zip/tar + PowerShell 备用方式），
    先备份现有数据，凭据不覆盖，当前角色切到白米，默认角色大肥鱼保留。
@@ -92,7 +94,7 @@ SurfCore 一体版 — 使用说明
 
 五、手动安装（脚本失败时）
 --------------------------
-1. 解压主包：把 SurfCore一体版-主包-v0.1.0.zip 解压到任意目录
+1. 解压主包：把 SurfCore-main-v0.1.0.zip 解压到任意目录
    （建议 %USERPROFILE%\.dsh\surfcore-unified-app）。
 2. 安装插件：DSH → 插件 → 添加插件 → 选择解压目录下的 plugin\ 文件夹。
    （脚本安装是建目录联接 + 改 profile 的 package.json；手动添加插件由 DSH 自己管理。）
@@ -110,8 +112,8 @@ SurfCore 一体版 — 使用说明
      唱歌设置里的 root / python / script 指向目标机
    - 设置 → QQ / B站 / 豆包：按需填
 7. 需要白米数据时：
-   - 运行成品目录的「导入数据整包.bat」（会要求输入密码）；
-   - 或 设置 → 角色 → 导入数据整包，填 大肥鱼白米数据包.zip 路径和密码。
+   - 运行同目录的「导入数据整包.bat」（会要求输入密码）；
+   - 或 设置 → 角色 → 导入数据整包，填 SurfCore-baimi-data-pack.zip 路径和密码。
 8. 验证：设置 → 概览 → 一键检查；或在 解压目录\plugin 下运行
    node tests/run-all.mjs（应 52/52）。
 
@@ -199,7 +201,7 @@ SurfCore 一体版 — 使用说明
 
 十、常见问题
 ------------
-- 安装提示找不到主包：把 SurfCore一体版-主包-v0.1.0.zip 和 安装.bat 放同一目录，或 -MainPack 指定。
+- 安装提示找不到主包：把 SurfCore-main-v0.1.0.zip 和 安装.bat 放同一目录，或 -MainPack 指定。
 - 插件列表看不到：确认 DSH 版本与 profile；或手动「添加插件」选 plugin 目录。
 - QQ 不连：检查 SnowLuma 是否运行、端口、token、白名单。
 - 语音 pending：runtimeDir 是否指向已安装的运行时；GSV 启动需要 40–55 秒。
@@ -207,6 +209,7 @@ SurfCore 一体版 — 使用说明
   是否改到目标机；设置 → 语音 → 唱歌设置 里的 root / python / script 也要指向目标机。
 - 向量记忆慢/失败：确认 Ollama 在跑、bge-m3 已拉取；失败会回退词法召回。
 - 导入数据整包提示先安装：先运行「安装.bat」装主包，再运行「导入数据整包.bat」。
+- 导入提示找不到数据整包：把 SurfCore-baimi-data-pack.zip 和 导入数据整包.bat 放同一目录，或 -DataPack 指定。
 - 导入提示密码错误：数据整包已用 AES-256 加密。
 - 数据整包导入后角色不对：设置 → 角色 里点「加载」切到白米或大肥鱼。
 - 版本不一致：安装脚本已警告；若启动报错，按脚本输出的手动步骤回退
