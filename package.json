@@ -47,6 +47,9 @@
     "check": "node --check index.js && node --check client.js",
     "smoke": "node scripts/smoke-test.mjs",
     "eval": "node eval/run-behavior.mjs",
-    "smoke:real": "node scripts/real-smoke.mjs"
+    "smoke:real": "node scripts/real-smoke.mjs",
+    "verify": "node tests/run-all.mjs && node eval/run-behavior.mjs && node scripts/smoke-test.mjs && node scripts/check-third-party-patches.mjs",
+    "verify:patches": "node scripts/check-third-party-patches.mjs",
+    "backup:state": "node scripts/backup-state.mjs"
   }
 }

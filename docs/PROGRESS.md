@@ -1862,3 +1862,11 @@
 - 测试：新增 `tests/test-log-buffer.mjs`（持久化/合并/最近错误/5MB×5 轮转/静态契约）；`tests/run-all.mjs` **56/56**。
 - 线上实测：`logs/plugin-20270101.log` 正常写入；voxd.out/err 落盘（voxd echo + uvicorn 日志）；杀 GSV 后看门狗 114s 拉起且 `logs/gsv/api.out.log`（23KB）/`api.err.log`（2KB）有 Uvicorn/加载原文；诊断接口 `recentErrors` 能列出 `[voice] GSV 引擎不可用，自动拉起 gsv（第 1/3 次）` 等记录；体检 36/36。
 - 踩坑记录：① Windows 批处理是 GBK/ANSI 编码，改写 `gsv.bat` 必须保持 GBK（UTF-8 会让中文 echo 行被 cmd 拆成命令）；② Node `spawn(..., { detached: true })` 在 Windows 是 DETACHED_PROCESS，会导致批处理里的 `>>` 重定向丢输出（必须 `detached: false` + `stdio: 'ignore'`）。
+
+## P1-3 集成测试 + P2 长期项（2027-01-01 23:00）
+- **P1-1 补项：`qq_send_voice` 失败重试一次**：`lib/modules/qq-tools.js` 合成抛 503/连接被拒/fetch failed/timeout 等可重试错误时，记录根因 → `stopEngine()` + `startEngine()` 重启一次 voxd（保留 GSV）→ 若 GSV 未就绪最多等 45s → 重新合成一次；仍失败才把错误抛给模型走文字兜底。`tests/test-core.mjs` 新增 503 重试断言。
+- **P1-3 语音生命周期集成测试**：`tests/test-voice-lifecycle.mjs`（假 HTTP + 假 spawn/psQuery，`createVoiceModule` 新增注入项 `spawnImpl/psQueryImpl/probeIntervalMs/restartBackoffMs`）：验证 autoStart 拉起、杀 voxd 3 次探测失败后看门狗重启 voxd（只杀 owned voxd pid，不对 run.bat 树 `/T`，不调 stop.bat）、杀 GSV 后看门狗只 spawn gsv.bat 不重启 voxd、`stopEngine` 只杀 voxd 保留 GSV、`reloadModule('voice')` 等 dispose 完成并自动恢复返回 ready。
+- **P2-1 `npm run verify`**：`package.json` 新增 `verify`（run-all + eval + smoke + 第三方补丁校验）、`verify:patches`、`backup:state`。
+- **P2-2 第三方补丁管理**：新增 `scripts/lib/third-party-patches.mjs`（补丁清单：`dsh-handoff-session` 的 `presetForSession` 继承补丁的 markers/原因/重放提示）与 `scripts/check-third-party-patches.mjs`（`--profile` 可指定 profile；补丁在=OK、升级覆盖=MISSING+重放提示、未安装=SKIP）；本机实测 `dsh-handoff-session@0.12.6` 补丁 OK。`tests/test-third-party-patches.mjs` 覆盖三种状态。
+- **P2-3 state.db 每日备份**：新增 `lib/advanced/state-backup.js`（`VACUUM INTO backups/state/state-YYYYMMDD.db`，同日跳过，保留 7 天自动清理，缺失不报错）；`lib/core.js` 启动时补一次 + 每 6 小时检查；`scripts/backup-state.mjs`；本机实测生成 `backups/state/state-20270101.db`（929,792 bytes）。`tests/test-state-backup.mjs` 覆盖备份内容/同日跳过/旧备份清理/缺失/契约。
+- **验证**：`node tests/run-all.mjs` **59/59**；`node eval/run-behavior.mjs` 55/55；`node scripts/check-third-party-patches.mjs` OK；`node scripts/backup-state.mjs` 实测 ok；`npm run verify` 全绿（待最终复核）。未做：P1-3 的打包产物 fixture 测试（build 依赖完整权重/sing-runtime，暂用 release-check 实测替代）。

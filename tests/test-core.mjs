@@ -181,6 +181,25 @@ try {
   fakeDsh.emit({ id: fakeDsh.sessionId }, { type: 'turn/end', data: { turn: 5 } });
   await sleep(60);
   assert.equal(fakeSnow.recordSent.length, 1);
+  // qq_send_voice：voxd 503 → 重启 voxd 一次后重试（限一次），仍失败才抛错
+  let synthCalls = 0; const voiceOps = [];
+  core.voice = {
+    canSend: () => ({ ok: true }),
+    recordSend: () => {},
+    status: () => ({ gsv: { ready: true } }),
+    stopEngine: async () => { voiceOps.push('stop'); },
+    startEngine: async () => { voiceOps.push('start'); },
+    synthesize: async (text) => {
+      synthCalls += 1;
+      if (synthCalls === 1) throw new Error('TTS 服务返回 503：busy');
+      return { path: 'C:/tmp/surfcore-unified-voice.wav', durationMs: 1500, text };
+    },
+  };
+  const retryResult = await tools.get('qq_send_voice').execute({ text: '重试语音' }, { agent: { id: fakeDsh.sessionId } });
+  assert.match(String(retryResult), /已提交语音发送/);
+  assert.equal(synthCalls, 2, 'voxd 503 should retry synthesize once');
+  assert.deepEqual(voiceOps, ['stop', 'start'], 'retry should restart voxd once (GSV kept)');
+  assert.ok(await waitFor(() => fakeSnow.recordSent.length === 2), 'retried voice should be sent');
   const inboxBeforeDisallowed = core.state.counts().inbox;
 
   // Non-allowlisted private chat is ignored.
