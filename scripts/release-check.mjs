@@ -13,9 +13,8 @@ import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { execFileSync, spawnSync } from 'node:child_process';
-import { DatabaseSync } from 'node:sqlite';
-import { FORBIDDEN_RE } from './lib/forbidden-rules.mjs';
+import { spawnSync } from 'node:child_process';
+import { findTar, inspectStateDb, tarList } from './lib/package-checks.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const argv = process.argv.slice(2);
@@ -30,18 +29,6 @@ const pass = (name, detail = '') => { checks.push({ name, ok: true, detail }); l
 const fail = (name, detail = '') => { checks.push({ name, ok: false, detail }); log(`FAIL  ${name}${detail ? ` — ${detail}` : ''}`); };
 
 function sha256(file) { return crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex'); }
-function tar() {
-  for (const bin of ['tar.exe', 'tar']) {
-    try { execFileSync(bin, ['--version'], { stdio: 'ignore' }); return bin; } catch { /* next */ }
-  }
-  throw new Error('找不到 tar 命令');
-}
-function tarList(zip) {
-  const bin = tar();
-  const r = spawnSync(bin, ['-tf', zip], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
-  if (r.status !== 0) throw new Error(`无法列出 ${path.basename(zip)}：${String(r.stderr || '').slice(0, 300)}`);
-  return String(r.stdout || '').split(/\r?\n/).filter(Boolean);
-}
 
 // ---- 1) 打包（除非 --verify-only）----
 if (!flag('--verify-only')) {
@@ -105,7 +92,7 @@ else {
     // 解压 state.db / plugin package.json 复核
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'scu-releasecheck-'));
     try {
-      const r = spawnSync(tar(), ['-xf', mainZip, '-C', tmp, 'plugin/package.json', '*state.db'], { encoding: 'utf8' });
+      const r = spawnSync(findTar(), ['-xf', mainZip, '-C', tmp, 'plugin/package.json', '*state.db'], { encoding: 'utf8' });
       if (r.status !== 0) throw new Error(String(r.stderr || '').slice(0, 300));
       const pkgFile = path.join(tmp, 'plugin', 'package.json');
       const pkgVer = fs.existsSync(pkgFile) ? JSON.parse(fs.readFileSync(pkgFile, 'utf8')).version : '';
@@ -113,24 +100,10 @@ else {
       const dbFile = path.join(tmp, '主包数据模板', 'state.db');
       if (!fs.existsSync(dbFile)) fail('主包模板 state.db 存在');
       else {
-        const db = new DatabaseSync(dbFile, { readOnly: true });
-        try {
-          const tables = db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").all().map((x) => x.name);
-          const counts = {};
-          for (const t of tables) counts[t] = db.prepare(`SELECT COUNT(*) c FROM "${t}"`).get().c;
-          const rows = Object.values(counts).reduce((a, b) => a + b, 0);
-          if (rows === 0) pass('主包模板 state.db 为空库', `${tables.length} 张表全 0 行`);
-          else fail('主包模板 state.db 为空库', JSON.stringify(counts));
-          let hits = 0;
-          for (const t of tables) {
-            const cols = db.prepare(`PRAGMA table_info("${t}")`).all().filter((c) => /CHAR|TEXT|CLOB/i.test(String(c.type)) || c.type === '').map((c) => c.name);
-            if (!cols.length) continue;
-            for (const row of db.prepare(`SELECT ${cols.map((c) => `"${c}"`).join(',')} FROM "${t}"`).all()) {
-            for (const c of cols) if (FORBIDDEN_RE.test(String(row[c] ?? ''))) hits += 1;
-            }
-          }
-          if (hits === 0) pass('主包 state.db 敏感串 0 命中'); else fail('主包 state.db 敏感串', `${hits} 处`);
-        } finally { db.close(); }
+        const info = inspectStateDb(dbFile);
+        if (info.rows === 0) pass('主包模板 state.db 为空库', `${info.tables.length} 张表全 0 行`);
+        else fail('主包模板 state.db 为空库', JSON.stringify(info.counts));
+        if (info.sensitiveHits === 0) pass('主包 state.db 敏感串 0 命中'); else fail('主包 state.db 敏感串', `${info.sensitiveHits} 处`);
       }
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });

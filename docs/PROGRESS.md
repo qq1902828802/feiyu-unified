@@ -1876,3 +1876,12 @@
 - 原因：`index.js` 的 `ctx.effect` 清理里 `void core.stop()` 没返回 Promise → 旧 core 的 `voice.stopEngine`（异步杀 voxd）与新 core 的 `init → startEngine` 重叠，把新拉起的 voxd 杀掉；`cordis` 的插件卸载本身是 async 且会 await effect disposer，所以改为 `return core.stop().catch(() => {})`。
 - 验证：日志顺序变为 `[core] stopped` → `[module:voice] init`；enable 后 4s voice ready、GSV PID 不变；`npm run verify` **59/59 + eval 55/55 + smoke OK + patches OK**；在线体检 **36/36**、real-smoke **13/13**、TTS `/api/voice/preview` 200。
 - 提交：`93a0d4e`（P1-1 线上验证+GSV 看门狗）→ `ff5be1b`（P1-2 持久日志）→ `06079bc`（P1-3 集成测试 + P2）→ `654caca`（插件卸载 await core.stop），均已推送 origin/main。
+
+## P1-3 补项：打包产物 fixture 测试（2027-01-01 23:20）
+- 新增 `tests/test-package-artifact.mjs`（纳入 `run-all`，**60/60**）：临时小数据目录 fixture（state.db 6 张运行时表含 QQ 号/用户名/昵称、knowledge/sing-previews、假 klee/GSV 权重、假 qq-ai-sing 含凭据/本地配置/缓存/音频/.git）跑 `scripts/build-portable-package.mjs --skip-tests --skip-data-pack --allow-dirty`：
+  - 校验 release-manifest 版本/tag/commit/附件大小+sha256、文档包 3 文件；
+  - 解压主包：`verify-package.mjs` 通过、解压文件集合与 manifest.files 完全一致、`plugin/src/identity-guard.js` 等关键文件齐全、凭据/缓存/音频/.git 不进包；
+  - 模板 state.db 6 表全 0 行且敏感串 0 命中；产物级文本脱敏扫描 0 命中；`release-check.mjs --verify-only` 通过；
+  - 负例：fixture 放含敏感串的普通文件 → 打包失败（脱敏检查失败）且不产出主包 zip；默认拒绝脏工作树（临时 git 仓库验证守卫函数 + 本仓库脏时真实 build 不带 `--allow-dirty` 被拒）。
+- 抽公共校验：新增 `scripts/lib/package-checks.mjs`（`assertCleanWorktree`/`dirtyEntries`、`listUserTables`/`scanDbForForbidden`/`inspectStateDb`、`findTar`/`tarList`），`build-portable-package.mjs` 与 `release-check.mjs` 改为复用，行为不变；`scripts/lib/forbidden-rules.mjs` 导出 `FORBIDDEN_SAMPLES` 并由其生成 `FORBIDDEN_RE`（规则字面量仍只在该文件内，测试不重复写真实值），新旧正则源码等价性已校验。
+- 验证：`node tests/run-all.mjs` **60/60**（~58s）；`npm run verify` 全绿（60/60 + eval 55/55 + smoke OK + third-party patches OK）。

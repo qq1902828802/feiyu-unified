@@ -35,6 +35,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { normalizeConfig } from '../lib/config.js';
 import { exportDataPackZip } from '../lib/advanced/data-pack.js';
 import { FORBIDDEN_RE } from './lib/forbidden-rules.mjs';
+import { assertCleanWorktree, listUserTables, scanDbForForbidden } from './lib/package-checks.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 function opt(name, def = '') {
@@ -54,13 +55,7 @@ const dataPassword = opt('--data-password', process.env.SURFCORE_DATA_PASSWORD |
 
 // ---- 干净工作树检查（默认拒绝未提交改动，--allow-dirty 放行）----
 {
-  let dirty = [];
-  try {
-    dirty = execFileSync('git', ['status', '--porcelain'], { cwd: repoRoot, encoding: 'utf8' }).split(/\r?\n/).filter(Boolean);
-  } catch { /* 非 git 目录不拦 */ }
-  if (dirty.length && !flag('--allow-dirty')) {
-    throw new Error(`工作树有未提交改动，拒绝打包（先提交，或加 --allow-dirty 临时放行）：\n  ${dirty.slice(0, 20).join('\n  ')}${dirty.length > 20 ? `\n  …共 ${dirty.length} 项` : ''}`);
-  }
+  const dirty = assertCleanWorktree(repoRoot, { allowDirty: flag('--allow-dirty') });
   if (dirty.length) log(`WARN: 工作树有 ${dirty.length} 项未提交改动（--allow-dirty），它们会进入发布包`);
 }
 
@@ -253,22 +248,13 @@ try {
       try { live.exec(`VACUUM INTO '${tmpDb.replace(/'/g, "''")}'`); } finally { live.close(); }
       const db = new DatabaseSync(tmpDb);
       try {
-        const tables = db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").all().map((r) => r.name);
+        const tables = listUserTables(db);
         for (const t of ['messages', 'outbox', 'events', 'conversations', 'kv', 'usage_daily']) {
           if (tables.includes(t)) db.exec(`DELETE FROM "${t}"`);
         }
         db.exec('VACUUM');
         // 复核：清空后的模板里不能再出现敏感串（QQ 号/本机用户名/昵称等）
-        let hits = 0;
-        for (const t of tables) {
-          const cols = db.prepare(`PRAGMA table_info("${t}")`).all()
-            .filter((c) => /CHAR|TEXT|CLOB/i.test(String(c.type)) || c.type === '')
-            .map((c) => c.name);
-          if (!cols.length) continue;
-          for (const row of db.prepare(`SELECT ${cols.map((c) => `"${c}"`).join(',')} FROM "${t}"`).all()) {
-            for (const c of cols) if (FORBIDDEN_RE.test(String(row[c] ?? ''))) hits += 1;
-          }
-        }
+        const hits = scanDbForForbidden(db, tables);
         if (hits) throw new Error(`主包 state.db 脱敏检查失败：还有 ${hits} 处敏感内容`);
         log(`state.db 模板已清空（${tables.join(' / ')}），敏感串检查 0 命中`);
       } finally { db.close(); }
