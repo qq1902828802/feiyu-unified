@@ -1810,7 +1810,7 @@
 - 验证：插件 **53/53**、eval **55/55**。
 
 ## 本地现版本检查与残留清理（2027-01-01 18:50）
-- 全面测试（本机 profile link 的 `C:\Users\MSIK\surfcore-unified`，未发布新版本）：
+- 全面测试（本机 profile link 的 `<用户目录>\surfcore-unified`，未发布新版本）：
   - `node tests/run-all.mjs` **53/53**；`node eval/run-behavior.mjs` **55/55**；`node scripts/smoke-test.mjs` OK；`node scripts/verify-dsh-client.mjs` OK（客户端包 10.6MB，9 模块 ready）。
   - `node scripts/real-smoke.mjs --base http://127.0.0.1:51474 --snowluma-log <当天日志>` **13/13**；在线体检 `POST /dsh-surfcore-unified/api/modules/check-all` **36/36**（9 模块全部 ready）。
   - `node scripts/verify-live-ui.mjs` 通过：14 个标签页逐一渲染正常，界面一键检查 **9/9 通过**。
@@ -1818,8 +1818,14 @@
   - 数据目录：`node scripts/cleanup-leftovers.mjs` 清空 `voice/cache`（194 文件 33.6MB）与 `pet/voice-cache`（96 文件 16.2MB）；子目录 18 个历史 `.bak`（11.0MB，角色/角色库/voice-local）按同规则归档到 `backups/old-baks/`（原清理脚本只覆盖根目录与 pet，这次手动补）。
   - 仓库本地：`eval/reports/behavior-*.md` 39 份只保留最新 3 份（`latest.md/json` 保留）；`.gitignore` 加 `.dsh/`（交接插件写的本地交接文档/临时文件不再显示未跟踪）。
   - 修复开发脚本旧路径残留：`scripts/verify-live-ui.mjs` 截图输出从硬编码 `C:/Users/User/surfcore-unified/docs` 改为仓库 `eval/reports/`（已忽略），标签页列表更新为当前 14 个标签；`scripts/restart-dsh.ps1` 的 `restart.log` 改为相对仓库根。
-  - `docs/RELEASE.md` 示例路径去本机用户名（`C:\Users\MSIK` → `C:\Users\你`）——否则打包脱敏检查会命中 `MSIK` 中止；测试数 52/52 → 53/53。
+  - `docs/RELEASE.md` 示例路径去本机用户名（`C:\Users\<用户名>` → `C:\Users\你`）——否则打包脱敏检查会命中本机用户名而中止；测试数 52/52 → 53/53。
 - 审计未发现死代码：`lib/`、`scripts/` 全部可被入口/测试/脚本引用；无零字节/临时/可疑文件；`packaging` 中英文脚本重复与默认角色空模板是有意保留。
 - 保留未动：`runtime/voice-local`（9.2GB，训练原目录，按之前决定保留）、`backups/`（39MB 迁移前备份）、`agents/doubao-images`（90.6MB 豆包生成图）、`shots`（32MB，按 7 天轮转）、`docs/archive` 旧截图、`vendor/dshpet-dshwe`（95.8MB vendored 桌宠依赖）。
 - 复核：插件 53/53、eval 55/55、smoke OK、verify-dsh-client OK、real-smoke 13/13、体检 36/36、verify-live-ui OK。
 - 语音运行时路径去写死：`scripts/real-smoke.mjs` 检查 venv 改读 `voice.runtimeDir`（空则回退 `runtime/voice-local`）；`lib/api.js` 的 `migration/check` 的「语音运行时」改按 `voice.runtimeDir` 拼 `run.bat`（绝对路径也支持）。实测：配置 `runtime/voice-runtime` → ok=true；空 → 回退 voice-local；real-smoke 13/13、插件 53/53。`runtime/voice-local`（9.2GB 训练环境）保留未动。
+
+## 发布 v0.1.1（2027-01-01 19:00）
+- 内容：v0.1.0 之后的改动，主要是「豆包闲聊当特殊 QQ 私聊」（注入首轮全量+增量、Q/A 进消息表/记忆卡/向量、主人私聊可见豆包记录、轻量记忆放开）以及本地检查/清理修复。
+- 发布前修复隐私泄漏：主包 `state.db` 模板之前只删记忆镜像/会话映射，仍会把本机真实聊天（644 条 messages、581 条 outbox、712 条 events）和含 QQ 号的 kv 带进公开主包；现改为清空 `messages/outbox/events/conversations/kv/usage_daily` 只留空表结构，并在打包时扫描模板 state.db 敏感串（0 命中才通过）。`docs/RELEASE.md` 同步说明。
+- 打包：`SurfCore-main-v0.1.1.zip` 820.7MB（manifest 4613 文件）、`SurfCore-baimi-data-pack.zip` 12.4MB（184 文件，AES-256）、`SurfCore-docs-v0.1.1.zip` 16.3KB；脱敏检查通过、插件测试 53/53。
+- 发布：tag/Release `v0.1.1`；附件 sha256 见 `release-manifest.json`。

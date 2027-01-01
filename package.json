@@ -1,6 +1,6 @@
 {
   "name": "@local/surfcore-unified",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "SurfCore 一体版：随 DSH 启停的统一 QQ、人物记忆、日记、梗百科、桌宠、语音、B站与豆包（画画、问答、闲聊）插件。",
   "type": "module",

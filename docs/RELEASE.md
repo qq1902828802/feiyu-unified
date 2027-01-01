@@ -87,7 +87,7 @@ node scripts/publish-release.mjs --dir "D:\下载\_release" --version 0.1.1
 
 - **脱敏**：不要往仓库里写真实 QQ 号、群号、密码、本机路径；文档里不要出现密码提示。
 - **数据包密码**：只从环境变量/参数传入，不写进脚本、README、Release 说明。
-- **主包 `state.db`**：模板来自 `--data` 指向的数据目录（已删除记忆镜像/会话映射，但保留聊天/出站/用量记录）。如果公开发布不想带聊天记录，打包前先把数据目录换成空库/测试库，或手动清理 `messages` / `outbox` / `events`。
+- **主包 `state.db`**：模板来自 `--data` 指向的数据目录，但打包时会清空 `messages` / `outbox` / `events` / `conversations` / `kv` / `usage_daily` 只留空表结构，并扫描模板里的敏感串（QQ 号/本机用户名/昵称等），命中即中止；本机聊天记录不会进公开主包。
 - **版本号**：`package.json`、tag、主包文件名、docs 文件名保持一致（脚本会自动同步 package.json 与主包内 plugin/package.json）。
 - **主包 zip 文件名**：固定 `SurfCore-main-v<版本>.zip`；数据包固定 `SurfCore-baimi-data-pack.zip`；docs 固定 `SurfCore-docs-v<版本>.zip`。
 - **安装脚本**：`packaging/` 下的 `安装.ps1` 支持两种方式：① 主包 zip 与安装脚本同目录（脚本解压）；② 已解压主包目录里直接运行 `安装.bat`（脚本检测当前目录）。改脚本后记得同步中文副本（`安装.ps1` / `导入数据整包.ps1` / `卸载.ps1`，UTF-8 BOM）。

@@ -44,6 +44,7 @@ const log = (msg) => console.log(`[build] ${msg}`);
 
 const packaging = path.join(repoRoot, 'packaging');
 const now = Date.now();
+const forbiddenRe = /846269710|1244632527|985692982|3388185911|MSIK|846269710@qq\.com|偷吃你家白米饭|灭哒哒哒|白米的 QQ 号|向作者获取/;
 const out = path.resolve(opt('--out', path.join(repoRoot, 'dist', 'release')));
 const dataDir = path.resolve(opt('--data', path.join(process.env.USERPROFILE || process.env.HOME || '', '.dsh', 'surfcore-unified')));
 const singRuntime = path.resolve(opt('--sing-runtime', 'D:/sing-runtime'));
@@ -63,7 +64,6 @@ if (VERSION !== pkg.version) {
 
 // ---- 脱敏检查 ----
 if (!flag('--skip-sanitize-check')) {
-  const forbidden = /846269710|1244632527|985692982|3388185911|MSIK|846269710@qq\.com|偷吃你家白米饭|灭哒哒哒|白米的 QQ 号|向作者获取/;
   const tracked = execFileSync('git', ['ls-files', '-z'], { cwd: repoRoot, maxBuffer: 64 * 1024 * 1024 }).toString('utf8').split('\0').filter(Boolean);
   const hits = [];
   for (const rel of tracked) {
@@ -72,7 +72,7 @@ if (!flag('--skip-sanitize-check')) {
     try { buf = fs.readFileSync(path.join(repoRoot, rel)); } catch { continue; }
     if (buf.includes(0)) continue;
     const text = buf.toString('utf8');
-    if (forbidden.test(text)) hits.push(rel);
+    if (forbiddenRe.test(text)) hits.push(rel);
   }
   if (hits.length) throw new Error(`脱敏检查失败，以下文件含敏感内容：\n  ${hits.join('\n  ')}`);
   log('脱敏检查通过');
@@ -228,7 +228,7 @@ try {
       if (fs.existsSync(src)) copyDir(src, path.join(dst, name));
       else log(`WARN: missing ${src}`);
     }
-    // 清理过的 state.db：去掉记忆镜像与失效 DSH 会话引用，保留聊天/出站/用量/唤醒状态
+    // 清理过的 state.db：主包公开分发，清空运行时表只留空表结构（不能带本机聊天/出站/事件/用量/含 QQ 号的 kv）
     const liveDb = path.join(dataDir, 'state.db');
     const tmpDb = path.join(dst, 'state.db');
     if (fs.existsSync(liveDb)) {
@@ -236,10 +236,24 @@ try {
       try { live.exec(`VACUUM INTO '${tmpDb.replace(/'/g, "''")}'`); } finally { live.close(); }
       const db = new DatabaseSync(tmpDb);
       try {
-        db.exec(`DELETE FROM kv WHERE key LIKE 'qq:memory:%' OR key LIKE 'qq:summary:%'
-          OR key IN ('pet:chat:state','diary:session:state','memory:reviewSessionId','bili:dailySessionId')`);
-        db.exec('DELETE FROM conversations');
+        const tables = db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").all().map((r) => r.name);
+        for (const t of ['messages', 'outbox', 'events', 'conversations', 'kv', 'usage_daily']) {
+          if (tables.includes(t)) db.exec(`DELETE FROM "${t}"`);
+        }
         db.exec('VACUUM');
+        // 复核：清空后的模板里不能再出现敏感串（QQ 号/本机用户名/昵称等）
+        let hits = 0;
+        for (const t of tables) {
+          const cols = db.prepare(`PRAGMA table_info("${t}")`).all()
+            .filter((c) => /CHAR|TEXT|CLOB/i.test(String(c.type)) || c.type === '')
+            .map((c) => c.name);
+          if (!cols.length) continue;
+          for (const row of db.prepare(`SELECT ${cols.map((c) => `"${c}"`).join(',')} FROM "${t}"`).all()) {
+            for (const c of cols) if (forbiddenRe.test(String(row[c] ?? ''))) hits += 1;
+          }
+        }
+        if (hits) throw new Error(`主包 state.db 脱敏检查失败：还有 ${hits} 处敏感内容`);
+        log(`state.db 模板已清空（${tables.join(' / ')}），敏感串检查 0 命中`);
       } finally { db.close(); }
     } else {
       log('WARN: live state.db missing; template will let plugin create it');
