@@ -2647,7 +2647,7 @@ window.__ModuleLoader__.load({
       }
     }
 
-    const inject = ["slots", "locale", "connection", "remote", "remote.commands", "commandUi", "contextMenus"];
+    const inject = ["slots", "locale", "connection", "remote", "remote.commands", "commandUi"];
     function apply(ctx) {
       ctx.effect(
         () => ctx.slots.inject("settings.section", () => ctx.slots.register(
@@ -2663,35 +2663,6 @@ window.__ModuleLoader__.load({
         ), "surfcore-unified: pet overlay"),
         "surfcore-unified: pet overlay",
       );
-      if (ctx.contextMenus?.register) {
-        ctx.effect(
-          () => ctx.contextMenus.register({
-            id: "surfcore-unified.session.handoff",
-            target: "session",
-            order: 550,
-            observe: () => [ctx.locale],
-            resolve: (target) => [{
-              id: "handoff",
-              label: "交接对话",
-              run: async () => {
-                try {
-                  const res = await fetch(`${API}/session/handoff`, {
-                    method: "POST",
-                    headers: { "content-type": "application/json", accept: "application/json" },
-                    body: JSON.stringify({ sessionId: target?.sessionId || "", displayTitle: target?.displayTitle || "" }),
-                  });
-                  const data = await res.json().catch(() => ({}));
-                  if (!res.ok || !data?.ok) throw new Error(data?.error || `HTTP ${res.status}`);
-                  ctx.contextMenus.notify?.(`交接文档已生成：${data.path}`, true);
-                } catch (e) {
-                  ctx.contextMenus.notify?.(`交接失败：${String(e?.message || e)}`, false);
-                }
-              },
-            }],
-          }),
-          "surfcore-unified: session handoff menu",
-        );
-      }
       const startVendorPetUi = () => { void loadVendorPetUi(ctx); };
       if (typeof window.requestIdleCallback === "function") {
         window.requestIdleCallback(startVendorPetUi, { timeout: 2000 });

@@ -143,8 +143,6 @@ node scripts/real-smoke.mjs --base http://127.0.0.1:<port> --data <dataDir>   # 
 
 双击仓库根目录的 `交接.bat`（或运行 `node scripts/handoff.mjs`）会生成一份交接文档到 `桌面\surfcore-handoff\`：包含仓库/提交状态、DSH 模块健康、当前角色与数据概况、最近完成、待办、脱敏后的关键配置和常用命令。只生成文档，不改代码、不提交、不发布。
 
-在 DSH 左侧会话列表的「...」菜单 / 右键菜单里选 **「交接对话」**，会为那个会话生成交接文档（含会话 ID、标题、最近用户消息/助手回复/工具调用 + 仓库/数据状态），同样只生成文档、不继续任务。
-
 ## License
 
 [MIT](LICENSE) — 保留原 SurfCore 版权声明（Copyright (c) 2026 Derpyu520 and qq-bridge / QSH contributors）及 Kaaami 的修改版权。
