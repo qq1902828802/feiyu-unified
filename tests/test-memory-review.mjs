@@ -147,7 +147,16 @@ try {
   assert.equal(reviewCore.state.kvGet('memory:reviewSessionId'), 'session-memory-review-2026-12-30');
   const doubaoRecord = reviewCore.memory.addDoubaoChat({ summary: '和豆包聊了今天看到的猫', transcript: '猫猫', at: Date.now() });
   assert.equal(doubaoRecord?.source, 'doubao', 'doubao chat should enter the memory card with source=doubao');
+  assert.equal(doubaoRecord?.platform, 'qq', 'doubao chat memory should be treated as QQ (platform=qq)');
+  assert.equal(doubaoRecord?.scope, 'qq', 'doubao chat memory scope should be qq');
+  assert.equal(doubaoRecord?.private, true, 'doubao chat memory should be private');
+  assert.equal(doubaoRecord?.conversationKey, 'doubao:chat', 'doubao chat memory keeps its own conversationKey');
   assert.ok(reviewCore.memory.memoryRecords() > 0, 'doubao chat memory record should be stored');
+  reviewCore.config.advanced.doubaoChat = { memoryAsPrivate: false };
+  const oldDoubao = reviewCore.memory.addDoubaoChat({ summary: '旧行为豆包记录', transcript: '旧', at: Date.now() + 1 });
+  assert.equal(oldDoubao?.platform, 'doubao', 'memoryAsPrivate=false keeps old platform=doubao');
+  assert.equal(oldDoubao?.scope, 'shared', 'memoryAsPrivate=false keeps old shared scope');
+  assert.equal(oldDoubao?.private, false, 'memoryAsPrivate=false keeps old non-private record');
   await reviewCore.stop();
 } finally {
   globalThis.Date = RealDate;

@@ -1,6 +1,6 @@
 # 方案：豆包闲聊当成特殊 QQ 私聊（注入增量 + 记忆私聊化）
 
-> 状态：**计划，代码未动**（2027-01-01）
+> 状态：**已实现**（2027-01-01）
 > 目标：把 `doubao:chat` 从“独立的全量注入会话”改成“特殊的 QQ 私聊”：
 > 1. 注入走 **首轮全量 + 后续增量**（和 QQ 私聊一致）；
 > 2. QQ 相关的记忆链路（记忆卡 / 逐条消息 / 收尾摘要 / 轻量记忆 / 向量记忆）都写入并可用。
@@ -135,10 +135,10 @@
 
 ## 7. 验收标准（实施时对照）
 
-- [ ] 豆包闲聊第 1 轮（新会话/rollover/静态指纹变化）全量；第 2 轮起增量；记忆变化时带 `【长期记忆（更新）】`
-- [ ] 豆包 Q/A 写入 `state.db messages`（key `doubao:chat`），记忆卡出现逐条记录 + 收尾摘要记录（source doubao、scope qq、private true）
-- [ ] 向量记忆有豆包记录；主人私聊按关键词能召回豆包记录（受 `ownerPrivateReadsDoubao` 控制）
-- [ ] 豆包会话提示词能读到自己的记忆块 `blocks['doubao:chat']`；主人私聊块带 `[豆包]` 前缀、低权重
-- [ ] 轻量记忆：豆包会话可用 `qq_memory_append/query/remove`，key `doubao:chat`；主人私聊看不到豆包轻量记忆
-- [ ] 关掉 `memoryAsPrivate` 回到原行为（摘要记录 + 全量注入）
-- [ ] 插件测试 52+ 通过、eval 55/55；按 `docs/RELEASE.md` 发 v0.1.1
+- [x] 豆包闲聊第 1 轮（新会话/rollover/静态指纹变化）全量；第 2 轮起增量；记忆变化时带 `【长期记忆（更新）】`
+- [x] 豆包 Q/A 写入 `state.db messages`（key `doubao:chat`），记忆卡出现逐条记录 + 收尾摘要记录（source doubao、scope qq、private true）
+- [x] 向量记忆有豆包记录；主人私聊按关键词能召回豆包记录（受 `ownerPrivateReadsDoubao` 控制）
+- [x] 豆包会话提示词能读到自己的记忆块 `blocks['doubao:chat']`；主人私聊块带 `[豆包]` 前缀、低权重
+- [x] 轻量记忆：豆包会话可用 `qq_memory_append/query/remove`，key `doubao:chat`；主人私聊看不到豆包轻量记忆
+- [x] 关掉 `memoryAsPrivate` 回到原行为（摘要记录 + 全量注入）
+- [x] 插件测试 53/53 通过、eval 55/55（发布 v0.1.1 见后续）

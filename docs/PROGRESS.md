@@ -1799,3 +1799,12 @@
 - 主包 state.db 清理：删 qq:memory:* / qq:summary:* / pet:chat:state / diary:session:state / memory:reviewSessionId / bili:dailySessionId；清空 conversations（会话 ID 属于本机）；保留 messages/outbox/events/usage_daily/qq:adv 等。
 - `package.json` engines.dsh = >=0.3.0-rc.2。
 - 验证：插件 52/52、eval 55/55；临时 profile/data 模拟安装（安装并导入数据整包）自检 13/13；卸载脚本验证通过；manifest 4607 文件 sha256 全对；数据整包 213 文件（不含 knowledge/sing-previews/state.db/凭据）；主包模板 state.db kv 88（无记忆镜像）、conversations 0、messages 632。
+
+## 豆包闲聊当成特殊 QQ 私聊（2027-01-01 16:50）
+- 注入：`buildDoubaoChatPrompt` 透传 `incremental/memoryRefresh`；`doubaoChatTick` 读写 `doubao:chat` 的 `injectSessionId/injectStaticHash/injectMemoryHash` → 首轮全量、之后增量；rollover/静态指纹变化自动全量。
+- 记忆：`onDoubaoChatEvent` turn/end 把本轮 Q/A 写入 `state.db messages`（key `doubao:chat`，state=done，不进入 QQ 收件箱）；`memory.js` maintainCard 映射为 `platform:'doubao'`、`private:true`、`kind:'doubao'`、`isSelf`；`memory-ingest.js` 新增豆包分支：`source:'doubao'`、`platform/scope:'qq'`、`private:true`、`conversationKey:'doubao:chat'`、tags doubao/chat/qq、importance 50、title `[豆包] 和豆包聊天 · ...`；`addDoubaoChat` 摘要记录改为 platform/scope qq、private true、conversationKey doubao:chat（`memoryAsPrivate=false` 回到旧的 platform=doubao/scope=shared）。
+- 记忆卡/向量：`SOURCE_PLATFORM.doubao='qq'`、`recordIsPrivate` 认 `doubao:chat`、`normalizeMemoryCardConfig` 保留 `sharing`；`visibleFor` 支持 `doubao:chat` 块 + 主人私聊按 `ownerPrivateReadsDoubao`（默认 true）可见；主人私聊块带 `[豆包]` 前缀 + `【豆包那边（也是你）】` 低权重补充；`renderOtherMemoryBlock` 排除豆包记录（不泄漏到群/其他私聊）；`vector-memory.js` 新增 `vectorRecordVisible`（豆包记录只进豆包会话 + 主人私聊；私聊记录不进群），`recordsFromInboxLines` 支持豆包；`vectorRecall`/`getVectorRecall` 增加 conversationKey 过滤；QQ 调用点传 key。
+- 轻量记忆：豆包 guard 允许 `qq_memory`（含 append/query/remove）；豆包提示词始终带记忆规则；key 与主人私聊分开（`doubao:chat`）。
+- 设置：`advanced.doubaoChat.memoryAsPrivate`（默认 true）与 `advanced.memoryCard.sharing.ownerPrivateReadsDoubao`（默认 true）字段 + schema（358→360）；`tests/test-settings-schema.mjs` 更新。
+- 测试：新增 `tests/test-doubao-chat-private.mjs`（记忆卡/向量/可见性/开关）；`test-core.mjs` 覆盖首轮全量/二轮增量、Q/A 入库 state=done、guard 放行 qq_memory、轻量记忆写入；`test-memory-review.mjs` 覆盖 addDoubaoChat 私聊归属 + memoryAsPrivate=false 回退。
+- 验证：插件 **53/53**、eval **55/55**。

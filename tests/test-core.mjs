@@ -78,8 +78,12 @@ try {
   const archivedSessions = [];
   const qq = createQQModule({ snowlumaAdapter: fakeSnow, dshAdapter: fakeDsh });
   const tools = new Map();
+  let guardFn = null;
   const fakeCtx = {
-    tools: { register(tool) { tools.set(tool.name, tool); return () => tools.delete(tool.name); } },
+    tools: {
+      register(tool) { tools.set(tool.name, tool); return () => tools.delete(tool.name); },
+      guard(fn) { guardFn = fn; return () => { if (guardFn === fn) guardFn = null; }; },
+    },
     on(name, fn) { if (name === 'session/event') { coreEventListeners.push(fn); return () => {}; } return () => {}; },
     workspaceController: { archiveSession: async ({ sessionId }) => { archivedSessions.push(String(sessionId)); return {}; } },
   };
@@ -302,6 +306,7 @@ try {
   core.config.advanced.doubaoChat = { enabled: true };
   core.config.advanced.socialV2 = {
     ...(core.config.advanced.socialV2 || {}),
+    inject: { ...(core.config.advanced.socialV2?.inject || {}), mode: 'incremental' },
     proactive: { enabled: true, checkIntervalMinMs: 900000, checkIntervalMaxMs: 1800000, idleThresholdMs: 1, probability: 1 },
     cost: { ...(core.config.advanced.socialV2?.cost || {}), peakOffload: false },
   };
@@ -312,7 +317,17 @@ try {
   assert.equal(fakeDsh.prompts.at(-1).sessionId, doubaoConv.sessionId);
   assert.match(fakeDsh.prompts.at(-1).text, /【豆包闲聊】/);
   assert.match(fakeDsh.prompts.at(-1).text, /【本次话题】/);
+  assert.match(fakeDsh.prompts.at(-1).text, /【画画】/, 'first doubao chat round should be full injection');
   const dsid = doubaoConv.sessionId;
+  assert.equal(core.state.getConversation('doubao:chat')?.data?.injectSessionId, dsid, 'doubao chat should record injectSessionId after prompt');
+  assert.ok(core.state.getConversation('doubao:chat')?.data?.injectStaticHash, 'doubao chat should record injectStaticHash');
+  assert.equal(guardFn?.({ agent: { id: dsid }, name: 'qq_memory_append' }), undefined, 'doubao chat guard should allow qq_memory_append');
+  assert.equal(guardFn?.({ agent: { id: dsid }, name: 'qq_memory' }), undefined, 'doubao chat guard should allow merged qq_memory tool');
+  assert.match(String(guardFn?.({ agent: { id: dsid }, name: 'qq_send_message' }) || ''), /豆包闲聊/, 'doubao chat guard should still block qq_send_message');
+  const memTool = tools.get('qq_memory');
+  assert.ok(memTool, 'qq_memory tool should be registered');
+  await memTool.execute({ method: 'qq_memory_append', category: 'activeTopic', content: '和豆包聊了猫' }, { agent: { id: dsid } });
+  assert.ok(JSON.stringify(qq._testing.getLightMemory(dsid)).includes('和豆包聊了猫'), 'doubao chat light memory should be writable under doubao:chat');
   fakeDsh.emit({ id: dsid }, { type: 'turn/start', data: { turn: 1 } });
   fakeDsh.emit({ id: dsid }, { type: 'tool/call', data: { name: 'doubao_ask', callId: 'doubao_ask_1', arguments: JSON.stringify({ question: '在吗' }) } });
   assert.equal(qq._testing.doubaoChatPending.get(dsid).rounds, 0, 'tool/call alone must not count a round');
@@ -322,6 +337,19 @@ try {
   fakeDsh.emit({ id: dsid }, { type: 'turn/end', data: { turn: 1 } });
   assert.equal(qq._testing.doubaoChatPending.size, 0);
   assert.equal(Number(core.state.kvGet('qq:doubaoChat:nextAt', 0)) || 0, 0, 'no separate 2h cooldown');
+  const doubaoMsgs = core.state.db.prepare("SELECT payload, state FROM messages WHERE key = 'doubao:chat' ORDER BY id").all();
+  assert.equal(doubaoMsgs.length, 2, 'doubao chat Q/A should be written to messages (key doubao:chat)');
+  assert.ok(doubaoMsgs.every((r) => r.state === 'done'), 'doubao chat messages must be state=done (not picked up by QQ inbox)');
+  assert.match(doubaoMsgs[0].payload, /在吗/);
+  assert.match(doubaoMsgs[1].payload, /在呀/);
+  // 第二轮：应为增量注入（不再带【画画】等静态规则）
+  assert.equal(await qq._testing.doubaoChatTick(), true, 'second doubao chat round should start');
+  const secondPrompt = fakeDsh.prompts.at(-1).text;
+  assert.match(secondPrompt, /【增量注入】/, 'second doubao chat round should use incremental injection');
+  assert.ok(!secondPrompt.includes('【画画】'), 'second doubao chat round should not repeat full static rules');
+  assert.ok(secondPrompt.includes('【豆包闲聊】') && secondPrompt.includes('qq_memory_append'), 'doubao chat instructions/memory rule should still be present');
+  fakeDsh.emit({ id: dsid }, { type: 'turn/end', data: { turn: 2 } });
+  qq._testing.doubaoChatPending.clear();
 
   await core.stop();
   assert.equal(core.status().started, false);

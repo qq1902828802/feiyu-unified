@@ -28,9 +28,11 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'surfcore-unified-settings-'))
 try {
   assert.equal(SETTINGS_TABS.length, 14);
   assert.deepEqual(SETTINGS_TABS.map((t) => t.id), ['overview', 'model', 'characters', 'qq', 'voice', 'pet', 'bili', 'tokens', 'watch', 'memory', 'all-params', 'diag', 'diary', 'doubao']);
-  assert.equal(SETTINGS_FIELDS.length, 358, 'settings schema should keep all currently-effective settings');
+  assert.equal(SETTINGS_FIELDS.length, 360, 'settings schema should keep all currently-effective settings');
   assert.equal(new Set(SETTINGS_FIELDS.map((f) => f.path)).size, SETTINGS_FIELDS.length, 'settings paths must be unique');
   const doubaoField = SETTINGS_FIELDS.find((f) => f.path === 'advanced.doubaoChat.enabled');
+  assert.ok(SETTINGS_FIELDS.some((f) => f.path === 'advanced.doubaoChat.memoryAsPrivate'), 'doubao memoryAsPrivate setting should exist');
+  assert.ok(SETTINGS_FIELDS.some((f) => f.path === 'advanced.memoryCard.sharing.ownerPrivateReadsDoubao'), 'ownerPrivateReadsDoubao setting should exist');
   assert.ok(doubaoField && /QQ 聊天共用/.test(doubaoField.hint), '豆包闲聊 switch should explain shared QQ chat rules');
   for (const p of ['advanced.socialV2.context.rolloverContextRatio', 'advanced.socialV2.context.rolloverContextMaxTokens']) {
     assert.ok(SETTINGS_FIELDS.some((f) => f.path === p), `qq rollover standard setting should exist: ${p}`);
