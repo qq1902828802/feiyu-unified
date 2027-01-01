@@ -45,11 +45,14 @@ function tarList(zip) {
 
 // ---- 1) 打包（除非 --verify-only）----
 if (!flag('--verify-only')) {
-  const passthrough = argv.filter((a, i) => {
-    if (a === '--verify-only') return false;
-    if (['--out', '--version', '--data', '--sing-runtime', '--qq-sing', '--data-password'].includes(argv[i - 1])) return false;
-    return true;
-  });
+  const owned = new Set(['--out', '--version', '--data', '--sing-runtime', '--qq-sing', '--data-password']);
+  const passthrough = [];
+  for (let i = 0; i < argv.length; i += 1) {
+    const a = argv[i];
+    if (a === '--verify-only') continue;
+    if (owned.has(a)) { i += 1; continue; }
+    passthrough.push(a);
+  }
   const buildArgs = [path.join(repoRoot, 'scripts', 'build-portable-package.mjs'), '--out', out, ...(version ? ['--version', version] : []), ...passthrough];
   log(`运行打包：node scripts/build-portable-package.mjs ${buildArgs.slice(1).join(' ')}`);
   const r = spawnSync(process.execPath, buildArgs, { cwd: repoRoot, stdio: 'inherit' });
