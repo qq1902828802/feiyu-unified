@@ -1808,3 +1808,17 @@
 - 设置：`advanced.doubaoChat.memoryAsPrivate`（默认 true）与 `advanced.memoryCard.sharing.ownerPrivateReadsDoubao`（默认 true）字段 + schema（358→360）；`tests/test-settings-schema.mjs` 更新。
 - 测试：新增 `tests/test-doubao-chat-private.mjs`（记忆卡/向量/可见性/开关）；`test-core.mjs` 覆盖首轮全量/二轮增量、Q/A 入库 state=done、guard 放行 qq_memory、轻量记忆写入；`test-memory-review.mjs` 覆盖 addDoubaoChat 私聊归属 + memoryAsPrivate=false 回退。
 - 验证：插件 **53/53**、eval **55/55**。
+
+## 本地现版本检查与残留清理（2027-01-01 18:50）
+- 全面测试（本机 profile link 的 `C:\Users\MSIK\surfcore-unified`，未发布新版本）：
+  - `node tests/run-all.mjs` **53/53**；`node eval/run-behavior.mjs` **55/55**；`node scripts/smoke-test.mjs` OK；`node scripts/verify-dsh-client.mjs` OK（客户端包 10.6MB，9 模块 ready）。
+  - `node scripts/real-smoke.mjs --base http://127.0.0.1:51474 --snowluma-log <当天日志>` **13/13**；在线体检 `POST /dsh-surfcore-unified/api/modules/check-all` **36/36**（9 模块全部 ready）。
+  - `node scripts/verify-live-ui.mjs` 通过：14 个标签页逐一渲染正常，界面一键检查 **9/9 通过**。
+- 清理：
+  - 数据目录：`node scripts/cleanup-leftovers.mjs` 清空 `voice/cache`（194 文件 33.6MB）与 `pet/voice-cache`（96 文件 16.2MB）；子目录 18 个历史 `.bak`（11.0MB，角色/角色库/voice-local）按同规则归档到 `backups/old-baks/`（原清理脚本只覆盖根目录与 pet，这次手动补）。
+  - 仓库本地：`eval/reports/behavior-*.md` 39 份只保留最新 3 份（`latest.md/json` 保留）；`.gitignore` 加 `.dsh/`（交接插件写的本地交接文档/临时文件不再显示未跟踪）。
+  - 修复开发脚本旧路径残留：`scripts/verify-live-ui.mjs` 截图输出从硬编码 `C:/Users/User/surfcore-unified/docs` 改为仓库 `eval/reports/`（已忽略），标签页列表更新为当前 14 个标签；`scripts/restart-dsh.ps1` 的 `restart.log` 改为相对仓库根。
+  - `docs/RELEASE.md` 示例路径去本机用户名（`C:\Users\MSIK` → `C:\Users\你`）——否则打包脱敏检查会命中 `MSIK` 中止；测试数 52/52 → 53/53。
+- 审计未发现死代码：`lib/`、`scripts/` 全部可被入口/测试/脚本引用；无零字节/临时/可疑文件；`packaging` 中英文脚本重复与默认角色空模板是有意保留。
+- 保留未动：`runtime/voice-local`（9.2GB，训练原目录，按之前决定保留）、`backups/`（39MB 迁移前备份）、`agents/doubao-images`（90.6MB 豆包生成图）、`shots`（32MB，按 7 天轮转）、`docs/archive` 旧截图、`vendor/dshpet-dshwe`（95.8MB vendored 桌宠依赖）。
+- 复核：插件 53/53、eval 55/55、smoke OK、verify-dsh-client OK、real-smoke 13/13、体检 36/36、verify-live-ui OK。

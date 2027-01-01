@@ -1,5 +1,5 @@
 $ErrorActionPreference = 'Continue'
-$log = 'C:\Users\User\surfcore-unified\restart.log'
+$log = Join-Path (Split-Path -Parent $PSScriptRoot) 'restart.log'
 function Log($m) { Add-Content -LiteralPath $log -Value ("{0} {1}" -f (Get-Date -Format o), $m) -Encoding UTF8 }
 Log "helper started pid=$PID"
 Start-Sleep -Seconds 8

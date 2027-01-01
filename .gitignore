@@ -5,3 +5,4 @@ vendor/dshpet-dshwe/
 *.tmp
 .DS_Store
 eval/reports/
+.dsh/

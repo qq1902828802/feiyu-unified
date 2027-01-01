@@ -3,10 +3,13 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { discoverDshBaseUrl, discoverDshSessionCookie } from './lib/dsh-dev.mjs';
 
 const base = await discoverDshBaseUrl();
 const cookie = discoverDshSessionCookie(base);
+const outDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'eval', 'reports');
+fs.mkdirSync(outDir, { recursive: true });
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'scu-ui-'));
 const port = 9365;
 const edge = spawn('C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', [
@@ -69,20 +72,20 @@ try {
   await js(`(() => { const b=[...document.querySelectorAll('.scu-btn.primary')].find(x=>x.innerText.includes('保存配置')); b?.scrollIntoView({block:'center'}); return Boolean(b); })()`);
   await sleep(300);
   const shot = await cdp('Page.captureScreenshot', { format: 'png' });
-  fs.writeFileSync(path.join('C:/Users/User/surfcore-unified/docs', 'ui-verify-overview.png'), Buffer.from(shot.data, 'base64'));
+  fs.writeFileSync(path.join(outDir, 'ui-verify-overview.png'), Buffer.from(shot.data, 'base64'));
   const checkResult = await js(`(async()=>{ const b=[...document.querySelectorAll('button')].find(x=>x.innerText.trim()==='一键检查全部'); if(!b) return null; b.click(); for(let i=0;i<30;i++){ await new Promise(r=>setTimeout(r,300)); if(document.querySelector('.scu-app').innerText.includes('检查完成')) break; } const app=document.querySelector('.scu-app'); return {done:app.innerText.includes('检查完成'), text:app.innerText.match(/检查完成[^\\n]*/)?.[0] || app.innerText.slice(0,200)}; })()`);
   console.log('check all ui', JSON.stringify(checkResult));
   const shotChecked = await cdp('Page.captureScreenshot', { format: 'png' });
-  fs.writeFileSync(path.join('C:/Users/User/surfcore-unified/docs', 'ui-verify-overview-checked.png'), Buffer.from(shotChecked.data, 'base64'));
+  fs.writeFileSync(path.join(outDir, 'ui-verify-overview-checked.png'), Buffer.from(shotChecked.data, 'base64'));
 
-  for (const label of ['QQ', 'B站', 'SnowLuma', '语音模型', '桌宠', '日记', '梗百科', '绘图', '记忆与角色', '预算与额度', '其他']) {
+  for (const label of ['概览', '模型', '角色', 'QQ', '语音', '桌宠', 'B站', 'Token 额度', '观看历史', '记忆', '全部参数', '诊断', '日记', '豆包']) {
     await js(`(() => { const b=[...document.querySelectorAll('.scu-tab')].find(x=>x.innerText.trim()===${JSON.stringify(label)}); b?.click(); return Boolean(b); })()`);
     await sleep(500);
     const report = await js(`(() => { const app=document.querySelector('.scu-app'); return {label:${JSON.stringify(label)}, fields:[...app.querySelectorAll('.scu-field-label')].map(x=>x.innerText).slice(0,10), fieldCount:app.querySelectorAll('.scu-field').length, hasAdvanced:app.innerText.includes('高级设置'), hasLegacy:app.innerText.includes('未迁入旧设置'), hasModuleCard:app.querySelectorAll('.scu-card .scu-pill').length>0, text:app.innerText.slice(0,140)}; })()`);
     console.log('tab', JSON.stringify(report));
-    if (label === 'SnowLuma') {
+    if (label === '语音') {
       const s = await cdp('Page.captureScreenshot', { format: 'png' });
-      fs.writeFileSync(path.join('C:/Users/User/surfcore-unified/docs', 'ui-verify-snowluma.png'), Buffer.from(s.data, 'base64'));
+      fs.writeFileSync(path.join(outDir, 'ui-verify-voice.png'), Buffer.from(s.data, 'base64'));
     }
   }
   await js(`(() => { const b=[...document.querySelectorAll('.scu-tab')].find(x=>x.innerText.trim()==='QQ'); b?.click(); return Boolean(b); })()`);
@@ -92,7 +95,7 @@ try {
   const advancedReport = await js(`(() => { const app=document.querySelector('.scu-app'); return {fields:[...app.querySelectorAll('.scu-field-label')].map(x=>x.innerText).slice(0,30), text:app.innerText.slice(-900)}; })()`);
   console.log('qq advanced', JSON.stringify(advancedReport));
   const shotQq = await cdp('Page.captureScreenshot', { format: 'png' });
-  fs.writeFileSync(path.join('C:/Users/User/surfcore-unified/docs', 'ui-verify-qq.png'), Buffer.from(shotQq.data, 'base64'));
+  fs.writeFileSync(path.join(outDir, 'ui-verify-qq.png'), Buffer.from(shotQq.data, 'base64'));
 } finally {
   try { ws?.close(); } catch {}
   edge.kill();

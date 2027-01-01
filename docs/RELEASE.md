@@ -28,7 +28,7 @@ Release 附件名固定：
    - `--data`：数据目录（默认 `%USERPROFILE%\.dsh\surfcore-unified`）
    - `--sing-runtime`：唱歌运行时（默认 `D:/sing-runtime`）
    - `--qq-sing`：qq-ai-sing 仓库（默认 `<仓库>/../qq-ai-sing`）
-5. 测试：默认先跑 `node tests/run-all.mjs`（52/52）；`--skip-tests` 可跳过。
+5. 测试：默认先跑 `node tests/run-all.mjs`（当前 53/53）；`--skip-tests` 可跳过。
 6. 确认数据包/权重等本机素材存在：
    - `D:\sing-runtime\RVC\assets\weights\klee_full.pth`
    - `D:\sing-runtime\RVC\logs\klee_full\added_IVF6549_Flat_nprobe_1_klee_full_v2.index`
@@ -37,15 +37,15 @@ Release 附件名固定：
 ## 三、一键打包
 
 ```powershell
-cd C:\Users\MSIK\surfcore-unified
+cd C:\Users\你\surfcore-unified
 
 $env:SURFCORE_DATA_PASSWORD = '数据包密码'
 node scripts/build-portable-package.mjs `
   --out "D:\下载\_release" `
   --version 0.1.1 `
-  --data "C:\Users\MSIK\.dsh\surfcore-unified" `
+  --data "C:\Users\你\.dsh\surfcore-unified" `
   --sing-runtime "D:\sing-runtime" `
-  --qq-sing "C:\Users\MSIK\qq-ai-sing"
+  --qq-sing "C:\Users\你\qq-ai-sing"
 ```
 
 输出目录会生成上表 4 个文件；控制台会打印附件大小和下一步上传命令。
