@@ -1924,3 +1924,9 @@
 - 修 bug：自由模式 reply 后冷却原来写死 30000ms，改成读 `free.replyCooldownMs`（默认 30000）。
 - 测试：test-qq-conversation-modes 增加 replyCooldownMs=5000 生效断言；client-load / client-contract / conversation-modes 通过。
 - 已 plugin disable→enable 重载新代码；qq ready/connected。
+
+### QQ 回复模式卡片命名 + 简易/高级显示再调（2027-01-02 04:30）
+- 三张卡片改名：群回复模式 / 自由回复模式参数 / 保守回复模式参数。
+- 简易模式只显示「群回复模式」卡片（默认模式 + 白名单群下拉）；「自由回复模式参数」「保守回复模式参数」两张参数卡只在高级模式显示。
+- 用无头 Edge 实测：SIMPLE → group:true, free:false, cons:false；ADVANCED → 三张都在。
+- 已 plugin disable→enable 重载（client 快照 rev 更新）。

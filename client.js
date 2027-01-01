@@ -1396,7 +1396,7 @@ window.__ModuleLoader__.load({
         const defaultLabel = mode === "free" ? "自由回复模式" : "保守回复模式";
         return h("div", null,
           h("div", { className: "scu-card" },
-            h("h4", null, "按群回复模式"),
+            h("h4", null, "群回复模式"),
             h("div", { className: "scu-hint" }, "自动读取 QQ 群白名单（qq.allowGroups）：有多少个群就列多少条，每个群单独选回复模式；没单独设置的群用默认模式。"),
             h("div", { className: "scu-field" },
               h("div", { className: "scu-field-label" }, "默认回复模式"),
@@ -1410,8 +1410,8 @@ window.__ModuleLoader__.load({
                     h("option", { value: "free" }, "自由回复模式"),
                     h("option", { value: "conservative" }, "保守回复模式")))))
               : h("div", { className: "scu-hint", style: { marginTop: "8px" } }, "白名单里还没有群：先到「管理员与白名单」的 QQ 群白名单里加群。")),
-          qqModeFieldsCard("自由回复模式", "advanced.socialV2.free.", ["advanced.socialV2.free.localFilter", "advanced.socialV2.free.fishGuard."]),
-          qqModeFieldsCard("保守回复模式", "advanced.socialV2.conservative.", ["advanced.socialV2.conservative.localFilter"]));
+          simpleMode ? null : qqModeFieldsCard("自由回复模式参数", "advanced.socialV2.free.", ["advanced.socialV2.free.localFilter", "advanced.socialV2.free.fishGuard."]),
+          simpleMode ? null : qqModeFieldsCard("保守回复模式参数", "advanced.socialV2.conservative.", ["advanced.socialV2.conservative.localFilter"]));
       }
 
       function schemaTabView(tabDef) {
@@ -1436,7 +1436,7 @@ window.__ModuleLoader__.load({
         }
         return h("div", null,
           activeModuleCard ? overviewModuleCard(activeModuleCard) : null,
-          tab === "qq" && !simpleMode ? qqReplyModesView() : null,
+          tab === "qq" ? qqReplyModesView() : null,
           tab === "qq" ? qqSessionsCard() : null,
           basicCount > 0
             ? basicGroups.map((g) => h("div", { className: "scu-card", key: g.id },
