@@ -1930,3 +1930,13 @@
 - 简易模式只显示「群回复模式」卡片（默认模式 + 白名单群下拉）；「自由回复模式参数」「保守回复模式参数」两张参数卡只在高级模式显示。
 - 用无头 Edge 实测：SIMPLE → group:true, free:false, cons:false；ADVANCED → 三张都在。
 - 已 plugin disable→enable 重载（client 快照 rev 更新）。
+
+### QQ 保守模式「概率搭话」看 4–6 句群聊窗口（2027-01-02 04:55）
+- 按 `docs/PLAN-20270102-qq-probability-wake-segment.md` 实施（用户确认后）：只影响保守模式 `wakeReason === 'probability'` 的唤醒，其它唤醒与 free 模式不变。
+- `lib/advanced/reply-modes/conservative.js`：默认 `probabilityContextCount: 6`；`promptSections(...)` 接收 `wakeReason` / `probabilitySegmentCount`，概率唤醒加【随机搭话】段（百分比从 `conservative.probability` 动态算：能自然接就接，插不上话直接 `qq_mark_read`，结束对话 `qq_close_conversation`）；【安静收尾】保留。
+- `lib/advanced/reply-modes/index.js`：`CONS_NUM_KEYS` 加 `probabilityContextCount`；`normalizeConservativeSettings` clamp 4–6（1→4、0→4、99→6、非法→6）。
+- `lib/settings-schema.js`：新增 `advanced.socialV2.conservative.probabilityContextCount`（number，min 4 / max 6 / step 1，hidden，默认 6；字段数 399→400）→ 渲染在「保守回复模式参数」卡片主区、随机搭话概率下方。
+- `lib/modules/qq.js`：新增导出 `buildProbabilitySegment(core, key, currentRow, count, meta)`：inbox + outbox 按时间排序最后 N 条（含触发消息、含自己说的话；不足 N 条有多少给多少），header `【这段群聊（最近 N 句）】`，单条截 300 字、总长复用 `wakeMaxChars`；`meta.inlinedIds` = 窗口内仍为 received 的行（投递后标 done），`meta.segmentCount` = 实际条数。概率唤醒时用它替代 `buildWakeContext`（不再叠【未读消息】大块）；`buildQQPrompt` 传 `wakeReason: gate.reason` 和 `probabilitySegmentCount`。
+- `lib/prompt-blocks.js`：`buildQQPrompt` 新增 `wakeReason` / `probabilitySegmentCount` 选项并传给 `modeModule(...).promptSections`。
+- 测试：新增 `tests/test-qq-probability-segment.mjs`（设置 clamp/schema；窗口默认 6 / 夹到 4–6 / 不足 N 条 / 含自己 / 单条 300 字 / 总长上限 / currentRow 补入 / inlinedIds；概率提示词含【随机搭话】+ 动态百分比，非概率和 free 没有；集成：概率唤醒无【未读消息】、窗口内 received 标 done、窗口外不动、`qq_mark_read` 不接不发送）；`test-settings-schema` 字段数 399→400。`run-all` **61/61**、eval **55/55**、smoke OK。
+- 线上：先查 `/api/modules/status` 确认 qq.pending==0，再 plugin `include:surfcore-unified` disable→enable；qq ready connected pending 0、voice ready gsv ok watchdog 0；live config 自动补 `probabilityContextCount: 6`（用户当前 probability 0.1 / mode free / perGroup 1064722459=conservative 未动）；schema API 返回新字段；无头 Edge 实测高级模式「保守回复模式参数」卡显示「概率搭话看最近几句」=6（min4 max6 step1）。
