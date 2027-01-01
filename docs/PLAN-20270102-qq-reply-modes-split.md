@@ -228,3 +228,83 @@
 | ignoreSpamCommands（忽略 # 刷屏指令） | 开 |
 
 等用户逐项说要改什么（改哪几项、改成多少）。
+
+## 七、最终参数（用户 2027-01-02 03:26 确认）
+
+### 保守回复模式（conservative）
+
+**唤醒规则（仅这些）**
+- @ 我、叫名字、拍一拍、引用回复我
+- **15% 概率随机**（0.05 → 0.15）
+- 历史漏消息补醒
+
+**限额 / 冷却**
+- 单会话每天最多醒 **200**（原 800）
+- 私聊每天最多醒 240
+- 两次苏醒最小间隔 **5000 ms**（原 0）
+- 每分钟 / 每小时最多唤醒 **5 / 30**（原 5 / 100）
+- 鱼群保护 **开**（原关，用现有 fishGuard 参数）
+- 其余按现值：每日费用上限 45 元；directBypassDay/Gap 开；perGroup 关；maxOutboundPerTurn 0；noActionLimit 3；收尾冷却 20 分钟；本地过滤 关；忽略 # 刷屏指令 开；historyWake 开
+- **不要**：关键词、提问、手动 triggers、手动 active → `qq_set_wake_config` 删除，【活跃期】/【潜水 / 唤醒建议】提示词删除
+
+### 自由回复模式（free）
+
+- 每条非直呼群消息 → 判断轮（模型 reply/skip）
+- 直呼（@ / 名字 / 拍 / 引用 / 关键词）→ 完整 prompt
+- 判断轮 10 分钟 10 次；reply 后 30 秒冷却；每日 45 元
+- 独立可调一套；**没有 5% 概率字段**
+
+## 八、设置页结构（拟）
+
+1. **对话模式**（原有组，改造）
+   - 默认回复模式：自由回复模式（free）/ 保守回复模式（conservative）
+   - 按群覆盖（JSON）：`{"985692982":"conservative"}`（群号 → 模式）
+2. **自由回复模式**（新组，`advanced.socialV2.free.*`）
+   - 直呼：@ 我 / 叫名字 / 拍一拍 / 引用回复我（switch）、直呼关键词（list，沿用现 18 个词）
+   - 判断轮窗口（ms）600000 / 窗口内最多判断轮 10 / reply 后冷却（ms）30000
+   - 每日费用上限（元）45 / 每次醒来最多发 0 / 收尾冷却（ms）1200000
+   - 本地过滤 6 项（默认关）
+   - 鱼群保护 21 项（默认关）
+   - 忽略 # 刷屏指令 / 历史漏消息补醒
+3. **保守回复模式**（新组，`advanced.socialV2.conservative.*`）
+   - 直呼：@ 我 / 叫名字 / 拍一拍 / 引用回复我（switch）
+   - 随机搭话概率 0.15
+   - 单会话每天最多醒 200 / 私聊每天最多醒 240 / 两次苏醒最小间隔 5000
+   - 直接点名绕过每日上限 / 绕过最小间隔（switch）
+   - 每分钟 5 / 每小时 30
+   - 每日费用上限 45 / 每群每日上限开关 + 金额
+   - 每次醒来最多发 0 / 无动作上限 3 / 收尾冷却 1200000
+   - 本地过滤 6 项（关）
+   - 鱼群保护 21 项（开）
+   - 忽略 # 刷屏指令 / 历史漏消息补醒
+
+旧的 `wake.*` / `tokenGuard.*` / `closure.*` / `fishGuard.*` / `history.wake` / `ignoreSpamCommands` 设置项：迁完隐藏（值复制到两边），避免「改了旧项却没生效」。
+
+## 九、代码拆分落点（拟）
+
+| 文件 | 内容 |
+|---|---|
+| `lib/advanced/reply-modes/free.js` | 自由回复模式：直呼判定、judge gate、judgeRate、replyCooldown、dailyCost、buildJudgePrompt/parseJudgeVerdict、状态读写（`qq:free:<key>`）、提示词段 |
+| `lib/advanced/reply-modes/conservative.js` | 保守回复模式：直呼判定、15% 概率、tokenGuard 预算、wake 限频、localFilter、fishGuard、状态读写（`qq:conservative:<key>`）、提示词段 |
+| `lib/advanced/reply-modes/index.js` | 路由：`replyModeFor(core,key)`（perGroup → 全局 mode）、`evaluateWakeGate` 转发、按模式取 state |
+| `lib/advanced/qq-gate.js` | 原混合实现拆除（保留兼容导出给测试/旧 import，或全部改 import） |
+| `lib/modules/qq.js` | judge 相关归 free；noActionLimit 归 conservative；advState 按 key 的 mode 取 |
+| `lib/prompt-blocks.js` | convMode 分支 → 调 `free.buildPromptSections()` / `conservative.buildPromptSections()`（各一份完整文案） |
+| `lib/modules/qq-tools.js` | `qq_set_wake_config` 删除；`qq_social_state` 按模式返回 |
+| `lib/settings-schema.js` | 新两组 + 对话模式组（含 perGroup）+ 删旧字段 |
+| `lib/config.js` | 迁移 + 默认值 + mode 旧值映射（always→free, original→conservative）+ perGroup 归一 |
+| `lib/api-helpers.js` | perGroup JSON 校验（群号纯数字，值 free/conservative） |
+| `client.js` | QQ 会话卡每群「回复模式」下拉 |
+| tests | 新增 free / conservative / routing 测试；改现有 test-qq-conversation-modes、test-advanced、test-settings-schema（字段数 360 → 新值）等 |
+
+**状态隔离**：`qq:adv:<key>` → `qq:free:<key>` + `qq:conservative:<key>`；老 `qq:adv:` 状态启动时按字段分给两边（或整份复制两份，字段不用的忽略）。
+
+## 十、实施顺序
+
+1. 设置 schema + config 迁移 + perGroup 校验
+2. 拆 gate / state 成两个模式模块 + 路由
+3. 接 qq.js / prompt-blocks / qq-tools
+4. client.js 会话卡每群下拉
+5. 测试：改旧 + 新增 → `run-all` + eval + smoke
+6. 写 config（新字段）→ 重载 QQ → 线上验证
+7. PROGRESS + commit
