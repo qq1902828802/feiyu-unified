@@ -57,7 +57,8 @@ try {
 } catch (error) { check('TTS 服务在线', false, String(error?.message ?? error)); }
 
 try {
-  const rt = path.join(dataDir, 'runtime', 'voice-local');
+  const runtimeRel = String(cfg?.voice?.runtimeDir || '').trim() || 'runtime/voice-local';
+  const rt = path.isAbsolute(runtimeRel) ? runtimeRel : path.resolve(dataDir, runtimeRel);
   const venvs = ['.venv-gsv', '.venv'];
   const missing = [];
   for (const name of venvs) {

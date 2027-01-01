@@ -1822,3 +1822,4 @@
 - 审计未发现死代码：`lib/`、`scripts/` 全部可被入口/测试/脚本引用；无零字节/临时/可疑文件；`packaging` 中英文脚本重复与默认角色空模板是有意保留。
 - 保留未动：`runtime/voice-local`（9.2GB，训练原目录，按之前决定保留）、`backups/`（39MB 迁移前备份）、`agents/doubao-images`（90.6MB 豆包生成图）、`shots`（32MB，按 7 天轮转）、`docs/archive` 旧截图、`vendor/dshpet-dshwe`（95.8MB vendored 桌宠依赖）。
 - 复核：插件 53/53、eval 55/55、smoke OK、verify-dsh-client OK、real-smoke 13/13、体检 36/36、verify-live-ui OK。
+- 语音运行时路径去写死：`scripts/real-smoke.mjs` 检查 venv 改读 `voice.runtimeDir`（空则回退 `runtime/voice-local`）；`lib/api.js` 的 `migration/check` 的「语音运行时」改按 `voice.runtimeDir` 拼 `run.bat`（绝对路径也支持）。实测：配置 `runtime/voice-runtime` → ok=true；空 → 回退 voice-local；real-smoke 13/13、插件 53/53。`runtime/voice-local`（9.2GB 训练环境）保留未动。
