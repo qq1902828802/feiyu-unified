@@ -269,7 +269,7 @@ if ($imported) {
   Write-Host '默认角色大肥鱼保留，当前角色已切到白米；想切回可在 设置 → 角色 里加载。' -ForegroundColor Cyan
 } else {
   Write-Host ''
-  Write-Host '导入失败：请确认密码正确（密码请向作者获取）且数据整包完整。' -ForegroundColor Red
+  Write-Host '导入失败：请确认密码正确且数据整包完整。' -ForegroundColor Red
 }
 Write-Host ''
 if (-not $Yes) { Read-Host '按回车退出' }

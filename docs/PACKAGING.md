@@ -1,0 +1,100 @@
+# 打包发布方案（通用）
+
+> 目标：每次发新版，按本方案一条命令打包，产物和当前 Release 完全一致，可直接上传 GitHub。
+> 以后只要对 AI 说「按打包发布方案打包 vX.Y.Z 并上传」即可。
+
+## 一、产物（和当前 Release 一致）
+
+打包输出目录（`--out`）会生成：
+
+| 文件 | 说明 |
+|---|---|
+| `SurfCore-main-v<版本>.zip` | 主包：插件 + 主包数据模板 + 当前音色权重 + qq-ai-sing + overlays + docs/recipes + 安装/导入/卸载脚本 + 三份 txt + 预览 + manifest |
+| `SurfCore-baimi-data-pack.zip` | 白米数据整包（AES-256 加密，可选；`--skip-data-pack` 跳过） |
+| `SurfCore-docs-v<版本>.zip` | 文档：使用说明.txt / 插件介绍.txt / 内容清单.txt（UTF-8 文件名） |
+| `release-manifest.json` | 版本 / tag / commit / 附件大小 + sha256（发布脚本读取） |
+
+Release 附件名固定：
+- `SurfCore-main-v<版本>.zip`
+- `SurfCore-baimi-data-pack.zip`
+- `SurfCore-docs-v<版本>.zip`
+
+## 二、打包前准备
+
+1. 代码已改完、脱敏检查通过（脚本会自动检查 QQ 号/群号/本机用户名/密码提示等敏感内容，具体规则见 `scripts/build-portable-package.mjs`，发现即中止）。
+2. 版本号：`--version x.y.z`（默认读 `package.json` 的 version；指定后会同步写回 `package.json`）。
+3. 数据包密码：环境变量 `SURFCORE_DATA_PASSWORD` 或 `--data-password`（不要写进仓库/文档）。
+4. 本机路径（按需覆盖）：
+   - `--data`：数据目录（默认 `%USERPROFILE%\.dsh\surfcore-unified`）
+   - `--sing-runtime`：唱歌运行时（默认 `D:/sing-runtime`）
+   - `--qq-sing`：qq-ai-sing 仓库（默认 `<仓库>/../qq-ai-sing`）
+5. 测试：默认先跑 `node tests/run-all.mjs`（52/52）；`--skip-tests` 可跳过。
+6. 确认数据包/权重等本机素材存在：
+   - `D:\sing-runtime\RVC\assets\weights\klee_full.pth`
+   - `D:\sing-runtime\RVC\logs\klee_full\added_IVF6549_Flat_nprobe_1_klee_full_v2.index`
+   - `<数据目录>\runtime\voice-runtime\models\unified-voice-v3\{unified-voice-v3-e10.ckpt, unified-voice-v3_e8_s520.pth}`
+
+## 三、一键打包
+
+```powershell
+cd C:\Users\MSIK\surfcore-unified
+
+$env:SURFCORE_DATA_PASSWORD = '数据包密码'
+node scripts/build-portable-package.mjs `
+  --out "D:\下载\_release" `
+  --version 0.1.1 `
+  --data "C:\Users\MSIK\.dsh\surfcore-unified" `
+  --sing-runtime "D:\sing-runtime" `
+  --qq-sing "C:\Users\MSIK\qq-ai-sing"
+```
+
+输出目录会生成上表 4 个文件；控制台会打印附件大小和下一步上传命令。
+
+可选参数：
+- `--skip-data-pack`：不生成数据包（数据没变/不需要时）
+- `--skip-tests`：跳过测试
+- `--skip-sanitize-check`：跳过脱敏检查（不推荐）
+
+## 四、发布到 GitHub
+
+先提交并 push 代码（release-manifest 里记录了 commit）：
+
+```powershell
+git add -A
+git commit -m "release: v0.1.1"
+git push
+```
+
+然后上传（脚本自动创建/更新 tag `v<版本>`、Release、删除同名旧附件并上传新附件）：
+
+```powershell
+node scripts/publish-release.mjs --dir "D:\下载\_release" --version 0.1.1
+```
+
+- 凭据：环境变量 `GH_TOKEN` / `GITHUB_TOKEN`，没有则用本机 `git credential fill`（之前授权过即可）。
+- 可选：`--dry-run` 只打印计划；`--notes <file>` 用自定义 Release 说明。
+- 脚本会检查 release-manifest 里的 commit 是否已 push 到远端，未 push 会报错。
+
+## 五、发布后检查
+
+1. 打开 Release 页面，确认 3 个附件都在、大小正确；
+2. 确认 Release 说明里的版本号/文件名正确；
+3. README 的下载链接（如版本号变化，需更新 `README.md` 里的 Release 链接 / 附件名）；
+4. 如需同步文档：`SurfCore-docs-v<版本>.zip` 已自动包含 `packaging/docs/` 下的三份 txt；
+5. 标签 `v<版本>` 指向本次 commit。
+
+## 六、注意事项
+
+- **脱敏**：不要往仓库里写真实 QQ 号、群号、密码、本机路径；文档里不要出现密码提示。
+- **数据包密码**：只从环境变量/参数传入，不写进脚本、README、Release 说明。
+- **主包 `state.db`**：模板来自 `--data` 指向的数据目录（已删除记忆镜像/会话映射，但保留聊天/出站/用量记录）。如果公开发布不想带聊天记录，打包前先把数据目录换成空库/测试库，或手动清理 `messages` / `outbox` / `events`。
+- **版本号**：`package.json`、tag、主包文件名、docs 文件名保持一致（脚本会自动同步 package.json 与主包内 plugin/package.json）。
+- **主包 zip 文件名**：固定 `SurfCore-main-v<版本>.zip`；数据包固定 `SurfCore-baimi-data-pack.zip`；docs 固定 `SurfCore-docs-v<版本>.zip`。
+- **安装脚本**：`packaging/` 下的 `安装.ps1` 支持两种方式：① 主包 zip 与安装脚本同目录（脚本解压）；② 已解压主包目录里直接运行 `安装.bat`（脚本检测当前目录）。改脚本后记得同步中文副本（`安装.ps1` / `导入数据整包.ps1` / `卸载.ps1`，UTF-8 BOM）。
+- **中文文件名**：主包 zip 用 Windows `tar.exe` 打包（GBK 文件名，Windows 正常）；docs zip 用脚本内置 zip 写入器（UTF-8 文件名）。
+
+## 七、以后对 AI 的说法
+
+> 按 `docs/PACKAGING.md` 的打包发布方案，打包 v0.1.2 并上传 GitHub。
+
+AI 会：跑测试 → 打包到输出目录 → `git commit/push` → `publish-release.mjs` 上传 → 汇报 Release 链接和附件。
