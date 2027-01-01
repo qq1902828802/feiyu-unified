@@ -66,16 +66,19 @@
 - 旧值兼容：`always` → `free`；`original` → `conservative`（normalizeConfig 里归一）。
 - UI 选项改为「自由回复模式（free）」「保守回复模式（conservative）」。
 
-### 3.2 按群模式
+### 3.2 按群模式（设置页卡片，用户 2027-01-02 追加）
 
 - 全局默认：`advanced.socialV2.conversation.mode`（free | conservative）。
-- 按群覆盖：`advanced.socialV2.conversation.perGroup` — JSON 对象 `{"<群号>": "free" | "conservative"}`。
-  - 例：`{"985692982":"conservative"}`。
+- 按群覆盖：`advanced.socialV2.conversation.perGroup` — JSON 对象 `{"<群号>": "free" | "conservative"}`（内部存储，**不用手填**）。
   - 只对 `group:<群号>` 生效；`private:*` 用全局默认（两模式私聊都每条直接醒，行为一致）。
   - 解析：`replyModeFor(core, key)` — 群有合法覆盖就用，否则用全局；非法值忽略回退。
-  - settings-schema 的「对话模式」组：默认模式 select + 按群覆盖 JSON textarea（示例 + 校验：群号纯数字、值只能是 free/conservative）。
-  - 可选增强：client.js 的 QQ 会话卡每行加「回复模式」下拉（读写 `perGroup`，走 settings API 保存）。
-- 生效：读 config，保存即生效（不重载）；对下一条消息 / 下一轮生效。
+- **设置页新增卡片「按群回复模式」**（client.js 自定义卡片，QQ 页顶部）：
+  - **自动列出 `qq.allowGroups` 白名单里的群**（不手填 JSON），每行 = 群号 + 一个下拉框（跟随默认 / 自由回复模式 / 保守回复模式）。
+  - 卡片顶部 = 「默认回复模式」下拉（= `conversation.mode`，全局默认）。
+  - 下拉读写 draft 里的 `conversation.perGroup`；保存走页面统一「保存配置」按钮。
+  - 白名单为空 → 提示「先在白名单里加群」；非数字 / 重复的群号过滤去重。
+  - 改完保存即生效（不重载），对下一条消息生效。
+- 之前说的「QQ 会话卡里每群下拉」取消，改成这张独立卡片。
 
 ### 3.3 设置隔离（两套命名空间）
 
@@ -121,7 +124,7 @@
 - `lib/prompt-blocks.js`：`buildQQPrompt` 里的 convMode 分支删掉，改为调用 `free.buildPromptSections()` / `conservative.buildPromptSections()`（各自完整一份文案）。
 - `lib/modules/qq-tools.js`：`qq_set_wake_config` 只 conservative；`qq_social_state` 按模式返回对应字段。
 - `lib/settings-schema.js` / `lib/api-helpers.js` / `lib/config.js`：新字段、迁移、perGroup 校验。
-- `client.js`：可选每群下拉。
+- `client.js`：三张自定义卡片（按群回复模式卡片 + 自由 / 保守参数卡片）。
 - 测试：新增 free / conservative / routing 测试；改现有模式测试与字段数断言。
 
 ### 3.6 测试计划
@@ -184,11 +187,10 @@
 - 直呼规则（@ / 名字 / 拍 / 引用 / 关键词）现在读 wake.*，拆开后用自己一套（是否照现在）
 - 要不要也带收尾冷却、本地过滤、鱼群保护（现在 always 也受这些影响）
 
-### D. 按群设置的形式
+### D. 按群设置的形式（用户 2027-01-02 追加后改为卡片）
 
-- JSON 映射字段（设置页填 `{"985692982":"conservative"}`）
-- QQ 会话卡里每群一个下拉
-- 两者都要
+- ~~JSON 映射字段~~ → 改成「按群回复模式」卡片：自动列白名单群 + 每群下拉（见 3.2 / 八）
+- ~~QQ 会话卡里每群一个下拉~~（取消）
 
 ## 五、用户已拍板（2027-01-02）
 
@@ -202,7 +204,7 @@
   - **不要**：命中唤醒关键词、普通提问（?/吗/呢）、模型手动 triggers、模型手动 active。
   - 连带：conservative 不再读 recommendedKeywords / recommendedQuestion；不用 triggers / active / sleepUntil 状态；`qq_set_wake_config` 在 conservative 里没有意义（去掉）；【活跃期】【潜水 / 唤醒建议】提示词去掉。
 - **自由回复模式参数**：独立一套、可调（判断轮窗口/次数、reply 冷却、每日费用、直呼/关键词）。
-- **按群设置**：设置页 JSON 映射 + QQ 会话卡每群下拉。
+- **按群设置**：设置页「按群回复模式」卡片，自动列白名单群 + 每群下拉（用户 2027-01-02 追加）；不用手填 JSON。
 - **保守模式的限额**：用户选择「我要改」→ 待用户给出要改的项和值（见下节）。
 
 ## 六、待确认（保守模式的限额）
@@ -254,19 +256,23 @@
 - 判断轮 10 分钟 10 次；reply 后 30 秒冷却；每日 45 元
 - 独立可调一套；**没有 5% 概率字段**
 
-## 八、设置页结构（拟）
+## 八、设置页结构（拟，三张卡片）
 
-1. **对话模式**（原有组，改造）
-   - 默认回复模式：自由回复模式（free）/ 保守回复模式（conservative）
-   - 按群覆盖（JSON）：`{"985692982":"conservative"}`（群号 → 模式）
-2. **自由回复模式**（新组，`advanced.socialV2.free.*`）
+QQ 页从上到下三张卡片（client.js 自定义卡片，样式用现有 `scu-card`）：
+
+1. **卡片「按群回复模式」**（`qqReplyModeCard`）
+   - 顶部：默认回复模式下拉（自由回复模式 / 保守回复模式）→ `conversation.mode`
+   - 白名单群列表：自动读 `qq.allowGroups`，每行「群 985692982 [下拉]」→ `conversation.perGroup`
+   - 下拉选项：跟随默认 / 自由回复模式 / 保守回复模式
+   - 白名单为空：提示「先在 QQ 白名单里加群」
+2. **卡片「自由回复模式」**（`qqFreeModeCard`，`advanced.socialV2.free.*`）
    - 直呼：@ 我 / 叫名字 / 拍一拍 / 引用回复我（switch）、直呼关键词（list，沿用现 18 个词）
    - 判断轮窗口（ms）600000 / 窗口内最多判断轮 10 / reply 后冷却（ms）30000
    - 每日费用上限（元）45 / 每次醒来最多发 0 / 收尾冷却（ms）1200000
    - 本地过滤 6 项（默认关）
    - 鱼群保护 21 项（默认关）
    - 忽略 # 刷屏指令 / 历史漏消息补醒
-3. **保守回复模式**（新组，`advanced.socialV2.conservative.*`）
+3. **卡片「保守回复模式」**（`qqConservativeModeCard`，`advanced.socialV2.conservative.*`）
    - 直呼：@ 我 / 叫名字 / 拍一拍 / 引用回复我（switch）
    - 随机搭话概率 0.15
    - 单会话每天最多醒 200 / 私聊每天最多醒 240 / 两次苏醒最小间隔 5000
@@ -279,6 +285,8 @@
    - 忽略 # 刷屏指令 / 历史漏消息补醒
 
 旧的 `wake.*` / `tokenGuard.*` / `closure.*` / `fishGuard.*` / `history.wake` / `ignoreSpamCommands` 设置项：迁完隐藏（值复制到两边），避免「改了旧项却没生效」。
+
+实现提示：两张模式参数卡片直接复用 schema 的 field 定义 + 现有 `fieldRow()` 渲染（保证和设置页其它项一致）；在 `schemaTabView` 里把这两个组从「高级设置」折叠区拿出来，固定渲染成卡片（简易/高级模式都显示）。旧的「对话模式」schema 组（只有 mode 一个字段）被卡片取代。
 
 ## 九、代码拆分落点（拟）
 
@@ -294,7 +302,7 @@
 | `lib/settings-schema.js` | 新两组 + 对话模式组（含 perGroup）+ 删旧字段 |
 | `lib/config.js` | 迁移 + 默认值 + mode 旧值映射（always→free, original→conservative）+ perGroup 归一 |
 | `lib/api-helpers.js` | perGroup JSON 校验（群号纯数字，值 free/conservative） |
-| `client.js` | QQ 会话卡每群「回复模式」下拉 |
+| `client.js` | 三张自定义卡片：按群回复模式（白名单群 + 下拉）、自由回复模式、保守回复模式 |
 | tests | 新增 free / conservative / routing 测试；改现有 test-qq-conversation-modes、test-advanced、test-settings-schema（字段数 360 → 新值）等 |
 
 **状态隔离**：`qq:adv:<key>` → `qq:free:<key>` + `qq:conservative:<key>`；老 `qq:adv:` 状态启动时按字段分给两边（或整份复制两份，字段不用的忽略）。
@@ -304,7 +312,7 @@
 1. 设置 schema + config 迁移 + perGroup 校验
 2. 拆 gate / state 成两个模式模块 + 路由
 3. 接 qq.js / prompt-blocks / qq-tools
-4. client.js 会话卡每群下拉
+4. client.js 三张卡片（白名单群下拉 + 两个模式参数卡）
 5. 测试：改旧 + 新增 → `run-all` + eval + smoke
 6. 写 config（新字段）→ 重载 QQ → 线上验证
 7. PROGRESS + commit
