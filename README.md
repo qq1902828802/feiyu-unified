@@ -39,7 +39,7 @@
 
 ### 安装包内容
 
-安装包分两部分（不在本仓库内）：
+安装包分两部分（放在 Release 附件里，不在 git 仓库内）：
 
 - **主包**：`SurfCore一体版-主包-v0.1.0.zip` / Release 附件 `SurfCore-main-v0.1.0.zip`
   （插件 + 默认数据模板 + 当前音色权重 + qq-ai-sing + 配方）
