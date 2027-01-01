@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "char-default",
+  "name": "大肥鱼",
+  "createdAt": "2027-01-01T00:00:00.000Z",
+  "updatedAt": "2027-01-01T00:00:00.000Z",
+  "source": "builtin-default",
+  "persona": "persona.md",
+  "memory": "memory",
+  "bili": "bili",
+  "personaMeta": {
+    "name": "大肥鱼",
+    "title": "大肥鱼（默认模板 · 简单陪伴）",
+    "description": "SurfCore 一体版自带的默认角色模板：一条赖在 DSH 里的蓝色大肥鱼，吃白饭、爱零食、爱打盹、爱碎碎念。",
+    "category": "companion",
+    "author": "SurfCore",
+    "updatedAt": "2027-01-01T00:00:00.000Z"
+  },
+  "lastLoadedAt": "2027-01-01T00:00:00.000Z"
+}

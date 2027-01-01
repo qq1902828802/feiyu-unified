@@ -1,0 +1,186 @@
+SurfCore 一体版 — 内容清单
+==========================
+
+一、成品目录结构
+----------------
+surf core一体版（成品）\
+├─ 插件介绍.txt                 本包说明
+├─ 使用说明.txt                 安装、配置、数据整包导入、验证、常见问题
+├─ 内容清单.txt                 本文件
+├─ 安装.bat                     安装入口（调用 安装.ps1，自带解压主包流程）
+├─ 安装.ps1                     安装程序：解压/校验主包、探测 profile、装 bundle、放数据、改路径、检测第三方软件路径、自检
+├─ 导入数据整包.bat              导入入口（调用 导入数据整包.ps1，要求输入密码）
+├─ 导入数据整包.ps1              导入程序：解密/解压并导入数据整包（无 node 时 WinRAR/7-Zip/tar + PowerShell 备用）
+├─ 卸载.bat                     卸载入口（调用 卸载.ps1）
+├─ 卸载.ps1                     卸载程序：移除依赖/bundles 条目/目录联接/程序目录（保留数据目录）
+├─ SurfCore一体版-主包-v0.1.0.zip
+│                               主包（安装程序解压到 %USERPROFILE%\.dsh\surfcore-unified-app）
+└─ 大肥鱼白米数据包.zip          白米数据整包（可选导入；AES-256 加密，密码请向作者获取）
+
+二、主包 zip 内容
+-----------------
+SurfCore一体版-主包-v0.1.0.zip 解压后：
+├─ plugin\                      插件 bundle（@local/surfcore-unified）
+│  ├─ index.js / client.js / qq-tool-restrict.js
+│  ├─ package.json / cordis.patch.yml / icon.svg
+│  ├─ locale\                   en.json / zh.json
+│  ├─ lib\                      Host 侧模块（9 个模块 + API + 配置 + 存储）
+│  ├─ vendor\                   第三方运行时依赖（含 dshpet-dshwe）
+│  ├─ docs\                     插件文档
+│  └─ tests\ / eval\ / scripts\ 测试、评测、冒烟/导入导出/整包校验脚本
+├─ 主包数据模板\                默认数据（复制到 %USERPROFILE%\.dsh\surfcore-unified）
+│  ├─ config.json               默认设置（干净默认值）
+│  ├─ state.db                  清理过的状态库（去掉记忆镜像/会话映射；保留聊天/出站/用量/唤醒状态）
+│  ├─ knowledge\                梗百科词库（约 16.3 MB）
+│  ├─ sing-previews\            唱歌试听（4 个 wav，约 39.6 MB）
+│  └─ characters\
+│     ├─ current.json / index.json（当前角色 char-default 大肥鱼）
+│     └─ char-default\          默认角色模板「大肥鱼」（空记忆）
+├─ weights\                     当前音色权重（约 1054 MB）
+│  ├─ sing\klee_full.pth
+│  ├─ sing\klee_full\added_IVF6549_Flat_nprobe_1_klee_full_v2.index
+│  ├─ gsv\unified-voice-v3-e10.ckpt
+│  └─ gsv\unified-voice-v3_e8_s520.pth
+├─ qq-ai-sing\                  唱歌流水线代码（约 0.8 MB，96 个文件；不含 .git/凭据/缓存）
+├─ overlays\voice\              语音运行时本机补丁
+│  ├─ tools\voice-input\asr-server.py
+│  ├─ gsv.bat                   （含 set CUDAGraph=0）
+│  ├─ logs\gsv\tts_infer.yaml   （<VOICE_RUNTIME> 占位，按配方改路径）
+│  └─ config.toml               （ffmpeg 相对路径）
+├─ docs\recipes\                安装配方
+│  ├─ 语音运行时.txt
+│  ├─ 唱歌运行时.txt
+│  └─ 外部服务.txt
+├─ 默认角色（大肥鱼）-预览.txt   默认角色模板预览
+└─ manifest.json                主包文件清单 + sha256（安装程序解压后校验）
+
+三、大小估算
+------------
+成品目录（含两个压缩包）：
+- SurfCore一体版-主包-v0.1.0.zip：约 821 MB（zip 压缩后；解压约 1239 MB）
+- 大肥鱼白米数据包.zip：约 15 MB（加密 zip，解压约 37 MB）
+- 主包解压后约 1239 MB：
+  * 插件代码 + vendor：约 113 MB（其中 vendor 约 109 MB）
+  * 默认数据模板：约 57 MB（knowledge 16.3 + sing-previews 39.6 + state.db 0.8 + 角色/配置）
+  * 自定义权重：约 1054 MB
+    - klee_full.pth 54.9 MB
+    - klee_full 索引 769.5 MB
+    - unified-voice-v3-e10.ckpt 148.1 MB
+    - unified-voice-v3_e8_s520.pth 81.1 MB
+  * qq-ai-sing：约 0.8 MB
+
+四、主包默认数据模板（主包数据模板\）
+--------------------------------------
+- config.json：normalizeConfig({}) 的干净默认设置（无个人白名单/模型/本机路径）
+- state.db：从当前状态库 VACUUM 后清理：
+  * 删除 kv 中 qq:memory:*、qq:summary:*、pet:chat:state、diary:session:state、
+    memory:reviewSessionId、bili:dailySessionId（记忆镜像 / 失效会话引用）
+  * 清空 conversations（DSH 会话 ID 属于本机，目标机会自动新建会话）
+  * 保留 messages（聊天记录）、outbox（出站）、events/usage_daily（用量）、
+    qq:adv:* / boredom / proactive 等唤醒状态
+- knowledge\：梗百科词库（16.3 MB）
+- sing-previews\：4 个唱歌试听 wav（39.6 MB）
+- characters\char-default\（默认角色模板「大肥鱼」）：
+  * character.json（名称大肥鱼，标题「大肥鱼（默认模板 · 简单陪伴）」，作者 Kaaami）
+  * persona.md / persona.tone.md / persona.daily.md / persona.full.md
+  * persona.scenes\（qq-group / qq-private / bili / pet）
+  * persona-presets\index.json（空预设）
+  * memory\：memory-card.json（records=[]）、memory-card.md（暂无记忆）、
+    memory-card-full.jsonl / memory-inbox.jsonl / vector-memory.jsonl（空）、growth.json / people.json（{}）
+- 注意：默认角色只是模板，用户需在「设置 → 角色」自行完善；主包不带白米的记忆。
+
+五、数据整包（白米）内容
+------------------------
+- characters\（约 33 MB，170 个文件）：
+  * char-xiaojingyu（白米）：persona*.md、character.json、diary.json（43 篇）、
+    memory\（memory-card.json 1748 条 + .md/.jsonl + memory-inbox + vector-memory + vector-memory-index +
+    growth/people/bili-growth/highlights/index + 旧 .bak 备份 + vector-backup）、
+    state\（light-memory.json、summaries.json、pet-chat.json）、bili\（bili-memory.json 115 条等）、
+    alignment\、pet\memory.json、persona.scenes\、persona-presets\、persona-backups\、snapshots\
+  * char-lolimom（萝莉妈妈）、char-mwt56clg（傲娇助手）
+  * current.json / index.json（currentId = char-xiaojingyu）
+- config.json（白米调好的设置；导入时保留目标机已配置路径/模型同步，目标机没配过模型同步则清空旧模型）
+- bili.config.json、bili\state\、self-identity.json、stickers.json
+- pet\、roles\、tools\、voice\config.toml、diary\、memory\、budget\、doubao-chat\、migration-manifest.json
+- 导入后：当前角色切到白米；默认角色大肥鱼保留为可选角色；凭据文件不覆盖
+
+六、数据整包不包含 / 已裁剪
+---------------------------
+- knowledge\、sing-previews\、state.db：在主包里，数据整包不重复带
+- runtime\：语音运行时（voice-local 9.0GB、voice-runtime 7.0GB）
+- backups\、shots\、agents\：备份、截图、生成图片工作区
+- voice\*.wav：语音缓存
+- state.db-shm、state.db-wal
+- 根目录旧 alignment.json / alignment-brief.md（已迁入角色目录）
+- qq-ai-sing\.git、__pycache__、jobs/runs/缓存、pipeline\secrets\netease_cookies.json
+- 凭据（不随包，目标机自行填写/生成）：
+  * secrets.json               QQ accessToken、B站 cookie
+  * bili\credentials.json      主人 B站 cookie
+  * bili\owner-credentials.json 主人 B站凭据副本
+
+七、插件代码（plugin\）
+-----------------------
+- 入口：index.js（Host）、client.js（设置页 UI）、qq-tool-restrict.js（预设工具白名单）
+- bundle 配置：package.json（dsh.bundle.patch；engines.dsh >=0.3.0-rc.2）、cordis.patch.yml
+  * 主插件行：@local/surfcore-unified
+  * 预设：surfcore-qq / surfcore-diary / surfcore-memory-review / surfcore-pet /
+    surfcore-bili / surfcore-bili-growth
+- lib\ 模块：qq、qq-sing、memory、diary、knowledge、pet、voice、bili、painter
+- 数据整包导入：lib\advanced\data-pack.js、scripts\export-data-pack.mjs、scripts\import-data-pack.mjs
+  API：POST /dsh-surfcore-unified/api/data-pack/import；设置 → 角色 → 导入数据整包
+- 整包校验：scripts\verify-package.mjs
+- 安装时对解压出的程序目录做的本机适配：检测到豆包后改写 plugin\lib\modules\painter.js 的 appExe；
+  检测到的 SnowLuma/唱歌运行时/Python 路径写入数据目录 config.json 与 qq-ai-sing\pipeline\config.local.json
+- vendor\（约 109 MB）
+  * dshpet-dshwe       桌宠 UI/客户端（约 96 MB）
+  * web-search-mcp     联网搜索 MCP（约 21 MB）
+  * bili-tools         B站 CLI 工具
+  * doubao-painter     豆包生图桥
+  * snowluma-sdk       OneBot SDK
+- locale\：en.json / zh.json
+- docs\：插件文档
+- tests\ / eval\ / scripts\：测试 52 项、行为评测 55 项、real-smoke 13 项
+
+八、自定义权重（weights\）
+--------------------------
+唱歌（RVC，当前只用 klee_full）：
+- klee_full.pth                                        54.9 MB
+- klee_full 索引 added_IVF6549_Flat_nprobe_1_klee_full_v2.index   769.5 MB
+语音（GSV，当前音色 unified-voice-v3）：
+- unified-voice-v3-e10.ckpt                            148.1 MB
+- unified-voice-v3_e8_s520.pth                          81.1 MB
+
+不带：hualing / delisa / klee 三个唱歌音色（约 0.55 GB）、klee_full_e120 备份权重、训练素材。
+
+九、外部下载（不随包，配方见 程序目录\docs\recipes\）
+----------------------------------------------------
+语音运行时（约 7 GB，安装后）：
+- 语音包仓库：https://github.com/Mieksido/surfvoicelocal
+  （release v0.1.0：voice-local-vendor-part-00..03 共约 1.84GB、voice-local-models.tar.gz 58MB、
+   voice-local-voicepack.tar.gz 2.5MB；插件设置 → 语音 → 语音包 也能直接安装）
+- GPT-SoVITS（RVC-Boss/GPT-SoVITS）、SenseVoice（FunAudioLLM/SenseVoice，iic/SenseVoiceSmall）
+- piper 中文语音 zh_CN-huayan-medium.onnx
+- ffmpeg（Windows 构建）
+- Python 3.10 x64 虚拟环境（.venv / .venv-gsv）
+
+唱歌运行时（约 14.6 GB，安装后）：
+- RVC（RVC-Project/Retrieval-based-Voice-Conversion-WebUI）+ Python runtime
+- UVR（Anjok07/ultimatevocalremovergui v5.6.1，commit 9ffd8f2）+ venv
+- MelBandRoformer.ckpt（约 871 MB）+ config_vocals_mel_band_roformer_kim.yaml
+- hubert_base.pt（约 181 MB）、rmvpe.pt（约 173 MB）、rmvpe.onnx（约 345 MB）
+- ffmpeg / ffprobe
+- qq-ai-sing 代码（主包已带）
+
+外部服务（可选）：
+- SnowLuma（QQ 桥接，必需 QQ 功能）    上游：SnowLuma/SnowLuma
+- Ollama + bge-m3（向量记忆，可选）
+- 豆包桌面客户端（绘图/问答，可选）
+- NVIDIA 驱动 / CUDA（语音 TTS、唱歌必需）
+- DSH 模型连接与 API key（目标 DSH 自己配置）
+
+十、版本与校验
+--------------
+- 安装包版本：v0.1.0（2027-01-01）
+- 主包 zip 内 manifest.json：解压后由 安装.ps1 调用 verify-package.mjs 校验（有 node 时）
+- 数据整包导入时校验包内 manifest 的 sha256；压缩包为 AES-256 加密（密码请向作者获取）
+- 插件兼容：DSH Desktop 0.3.0-rc.2（engines.dsh >=0.3.0-rc.2；其他版本安装脚本会警告）

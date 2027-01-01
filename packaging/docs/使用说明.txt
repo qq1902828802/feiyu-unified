@@ -1,0 +1,225 @@
+🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴
+【重要提示】如果实在用不来或者遇到 bug，就丢给 AI，让 AI 去琢磨！！！
+🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴
+
+【快速上手：点哪个】
+1. 安装主包：右键「安装.bat」→ 以管理员身份运行
+2. 重启 DSH
+3. 导入白米数据（可选）：运行「导入数据整包.bat」，密码请向作者获取
+（.ps1 是脚本，不用直接点；.bat 会自动调用它们。卸载用「卸载.bat」。）
+
+SurfCore 一体版 — 使用说明
+===========================
+
+一、准备工作
+------------
+1. 目标机：Windows x64，已安装 DeepSeek Harness（DSH）Desktop（建议 0.3.0-rc.2）。
+2. 先在 DSH 里配置好可用的模型连接（设置 → 模型）；插件不自带 API key。
+3. 如需 QQ：另装 SnowLuma（github.com/SnowLuma/SnowLuma）并登录 QQ 账号。
+4. 如需语音/唱歌：NVIDIA GPU + 驱动/CUDA、ffmpeg；
+   再按 程序目录\docs\recipes\语音运行时.txt、唱歌运行时.txt 安装。
+5. 如需向量记忆：安装 Ollama 并拉取 bge-m3。
+6. 如需画图/豆包问答：安装豆包桌面客户端并登录。
+
+二、安装主包
+------------
+成品目录里有：
+  插件介绍.txt / 使用说明.txt / 内容清单.txt
+  安装.bat / 安装.ps1
+  导入数据整包.bat / 导入数据整包.ps1
+  卸载.ps1
+  SurfCore一体版-主包-v0.1.0.zip
+  大肥鱼白米数据包.zip
+
+1. 把整个成品目录拷到目标机（建议放非系统盘）。
+2. 右键「安装.bat」→ 以管理员身份运行（也可以 PowerShell 执行：
+   powershell -ExecutionPolicy Bypass -File .\安装.ps1 [-ProfileDir 路径] [-DataDir 路径] [-AppDir 路径]）。
+   脚本会：
+   - 在脚本同目录找主包 zip（也可用 -MainPack 指定）；
+   - 自动解压主包到 %USERPROFILE%\.dsh\surfcore-unified-app（旧程序目录自动改名备份）；
+   - 用主包 manifest.json 校验解压后的文件（有 node 时；无 node 跳过）；
+   - 自动探测 DSH 安装目录与 profile（找不到会让你手动指定）；
+   - 尽量自动检测 DSH 版本（检测不到时也会警告），非 0.3.x 会提示，确认后继续；
+   - 备份 profile 的 package.json / cordis.patch.yml；
+   - 安装插件 bundle（@local/surfcore-unified）到 profile（目录联接 + package.json 依赖与 bundles 条目）；
+   - 把 主包数据模板\ 复制到 %USERPROFILE%\.dsh\surfcore-unified（已有则先备份）；
+     模板 = 默认角色「大肥鱼」（空记忆）+ 默认 config + 清理过的 state.db + 梗百科词库 + 唱歌试听；
+   - 把 weights\ 的当前音色权重复制到 数据目录\weights\；
+   - 把 qq-ai-sing\ 复制到 数据目录\qq-ai-sing\，生成 config.local.json 模板；
+   - 改写 config.json 中的本机路径（SnowLuma、qq-ai-sing 等，未安装的先留空）；
+   - 生成缺失的 secrets.json 模板（凭据自己填）；
+   - 检测第三方软件路径（SnowLuma、豆包、语音/唱歌运行时、Python、Ollama、ffmpeg）：
+     找到就写入配置；找不到且不是 -Yes 无人值守时会提示你输入路径（留空跳过）；
+     豆包路径会写入解压后的 程序目录\plugin\lib\modules\painter.js；
+   - 跑自检，输出结果。
+3. 安装完成后重启 DSH，打开插件设置页。
+
+三、导入白米数据整包（可选）
+----------------------------
+数据整包文件「大肥鱼白米数据包.zip」是白米的完整数据
+（AES-256 加密，压缩包密码请向作者获取；不含凭据、state.db、梗百科词库、唱歌试听）：
+- 白米（char-xiaojingyu）人设卡、全部记忆（含 .bak / vector-backup 旧备份）、日记 43 篇、
+  B站记忆 115 条、轻量记忆/收尾摘要、身份对齐、宠物记忆
+- 另外两个角色（萝莉妈妈、傲娇助手）
+- config.json、bili.config.json、self-identity.json、stickers.json、pet、roles、tools、
+  voice\config.toml、bili\state 等
+（梗百科词库、唱歌试听、state.db 在主包里，数据整包不重复带；导入不会覆盖主包的 state.db）
+
+导入方式（二选一）：
+1. 运行同目录的「导入数据整包.bat」（数据整包放同目录；也可 -DataPack 指定路径）。
+   脚本会要求输入压缩包密码，自带解压/合并流程：
+   调用已安装插件里的 import-data-pack.mjs（找不到 node 时用 WinRAR/7-Zip/tar + PowerShell 备用方式），
+   先备份现有数据，凭据不覆盖，当前角色切到白米，默认角色大肥鱼保留。
+2. 设置 → 角色 → 「导入数据整包」，填数据整包路径（.zip / .tar.gz）和密码。
+
+导入效果：
+- 当前角色切换为白米（char-xiaojingyu）；
+- 默认角色「大肥鱼」保留在角色列表里，可随时切回；
+- 覆盖前自动备份现有数据到 backups\data-pack-backup-*；
+- 凭据文件（secrets.json、bili\credentials.json、owner-credentials.json）不会被覆盖；
+- 目标机已配置的本机路径 / 模型同步会保留，旧机器路径会改写或清空；
+  目标机没配过模型同步时，包里的旧模型配置会被清空。
+- 导入后重启 DSH（或重载插件）生效。
+
+四、默认角色说明
+----------------
+- 主包自带的「大肥鱼」只是一份简单的默认模板，不带任何记忆。
+- 具体角色卡（人格、语气、日常、场景、关系、边界）请用户在「设置 → 角色」里自行修改/完善；
+  也可以导出/载入自己的角色包。
+- 主包的 state.db 已清理记忆镜像与会话映射，保留聊天/出站/用量/唤醒状态；
+  目标机会自动新建 DSH 会话。
+- 导入白米数据整包后，默认当前角色是白米；想用模板角色可以在角色页切回大肥鱼。
+
+五、手动安装（脚本失败时）
+--------------------------
+1. 解压主包：把 SurfCore一体版-主包-v0.1.0.zip 解压到任意目录
+   （建议 %USERPROFILE%\.dsh\surfcore-unified-app）。
+2. 安装插件：DSH → 插件 → 添加插件 → 选择解压目录下的 plugin\ 文件夹。
+   （脚本安装是建目录联接 + 改 profile 的 package.json；手动添加插件由 DSH 自己管理。）
+3. 放数据：把 解压目录\主包数据模板\ 里的内容复制到 %USERPROFILE%\.dsh\surfcore-unified\
+   （characters、config.json、state.db、knowledge、sing-previews）。
+4. 放权重和唱歌代码：把 解压目录\weights\ 复制到 数据目录\weights\；
+   把 解压目录\qq-ai-sing\ 复制到 数据目录\qq-ai-sing\。
+5. 生成配置模板（脚本安装会自动做，手动安装需要自己建）：
+   - 数据目录\secrets.json：{"qq":{"accessToken":""},"bili":{"cookie":""}}
+   - 数据目录\qq-ai-sing\pipeline\config.local.json：
+     参考 解压目录\docs\recipes\唱歌运行时.txt（或复制同目录 config.example.json 后改路径）
+6. 启动 DSH，进入设置页：
+   - 设置 → 模型：给 7 个目标选模型（DSH 里要先配好模型连接）
+   - 设置 → 语音：运行时目录 runtime/voice-runtime（装好语音运行时后）；
+     唱歌设置里的 root / python / script 指向目标机
+   - 设置 → QQ / B站 / 豆包：按需填
+7. 需要白米数据时：
+   - 运行成品目录的「导入数据整包.bat」（会要求输入密码，请向作者获取）；
+   - 或 设置 → 角色 → 导入数据整包，填 大肥鱼白米数据包.zip 路径和密码。
+8. 验证：设置 → 概览 → 一键检查；或在 解压目录\plugin 下运行
+   node tests/run-all.mjs（应 52/52）。
+
+六、配置
+--------
+- 设置 → 模型：给 QQ 私聊/群聊/桌宠/日记/B站/豆包/记忆复核 7 个目标选模型。
+- 设置 → QQ：SnowLuma 目录、ws://127.0.0.1:3001/、http://127.0.0.1:3000/、accessToken、
+  白名单、主人 QQ、唤醒/潜水/判断轮、发送节奏。
+- 设置 → 角色：当前角色、人格卡编辑、导出/载入角色包、导入数据整包。
+- 设置 → 语音：runtimeDir、ASR 设备（默认 cpu）、默认音色、唱歌语音包（音色选择与试听）、
+  语音包安装、唱歌设置（root / python / script 等）。
+- 设置 → B站：填 cookie/扫码登录；动态同步、作息、分享。
+- 设置 → 豆包：豆包闲聊相关；豆包客户端 exe 路径由安装程序自动探测/询问并写入
+  （设置页没有豆包 exe 路径项，详见下面「第三方软件不在默认位置」）。
+- 设置 → 概览：一键检查/拉起。
+
+七、语音 / 唱歌运行时
+--------------------
+- 主包只带「当前音色权重」、qq-ai-sing 代码和安装配方（程序目录\docs\recipes\）。
+- 语音/唱歌的公共底模和 Python venv 不随包，需要目标端按配方下载安装：
+  * 语音：GPT-SoVITS、SenseVoiceSmall、piper zh_CN-huayan-medium、ffmpeg（来源见 Mieksido/surfvoicelocal）
+  * 唱歌：RVC、UVR + MelBandRoformer、hubert_base、rmvpe、ffmpeg
+- 没装好时，语音/唱歌模块显示 pending，不影响文字 QQ/记忆/日记/B站/桌宠/绘图。
+
+第三方软件不在默认位置
+----------------------
+安装程序会尽量自动探测；交互安装时找不到会提示输入路径（留空跳过）；-Yes 无人值守只自动探测。
+（手动安装的话，按下面各条自己改配置/路径。）
+
+- DSH：
+  * profile 不在默认位置：运行 安装.ps1 -ProfileDir "<profile目录>"，或设环境变量
+    DSH_PROFILE_DIR / DSH_HOME；找不到时会提示输入；-Yes 下找不到会报错退出。
+  * DSH 安装目录只用来找自带 node.exe（用于 manifest 校验/导入）；找不到 node 时跳过校验，
+    导入数据整包改走 WinRAR/7-Zip/tar 备用。
+  * 版本检测只在 dsh 命令在 PATH 时可用；否则警告“无法自动检测版本”并继续。
+- SnowLuma：
+  * 自动探测：%USERPROFILE%\SnowLuma、D:\SnowLuma、C:\SnowLuma、%LOCALAPPDATA%\SnowLuma、
+    Program Files\SnowLuma 等（含 node.exe / start-hidden.vbs / package.json）。
+  * 找到会写入 设置 → QQ 的 SnowLuma 目录和启动程序；找不到时交互安装会提示输入。
+  * 跳过或没装：QQ 模块 pending；装好后在 设置 → QQ 填 SnowLuma 目录、启动程序（node.exe）、
+    ws://127.0.0.1:3001/、http://127.0.0.1:3000/、accessToken。
+- 豆包：
+  * 自动探测：D:\Doubao\app\Doubao.exe、D:\Program Files (x86)\Doubao\app\Doubao.exe、
+    Program Files / %LOCALAPPDATA% 下的 Doubao，以及注册表卸载项的 InstallLocation / DisplayIcon。
+  * 找到会写入解压后的 程序目录\plugin\lib\modules\painter.js 的 appExe（绘图/豆包问答用）；
+    找不到时交互安装会提示输入 Doubao.exe 路径（留空跳过）。
+  * 跳过或没装：绘图/豆包问答不可用（默认找 D:\Doubao\app\Doubao.exe）；
+    把豆包装到默认位置或重跑安装并指定路径即可。
+  * 注意：设置 → 豆包 里只有豆包闲聊配置，没有豆包 exe 路径项。
+- 语音运行时：
+  * 自动探测 <数据目录>\runtime\voice-runtime 或 runtime\voice-local（有 run.bat）；
+    找到会写入 voice.runtimeDir；没有则 voice 模块 pending，按 docs\recipes\语音运行时.txt 安装后
+    在 设置 → 语音 改「语音运行时目录」。
+- 唱歌运行时：
+  * 自动探测 D:\sing-runtime、%USERPROFILE%\sing-runtime、C:\sing-runtime 下的 RVC 和 UVR；
+    找到会写入 qq-ai-sing\pipeline\config.local.json 和 设置 → 语音 → 唱歌设置；
+    找不到时交互安装会提示输入 sing-runtime 根目录（留空跳过）。
+  * 跳过或没装：qq-sing 模块 pending，按 docs\recipes\唱歌运行时.txt 安装。
+- Python（翻唱脚本用）：
+  * 优先用 RVC 的 runtime\python.exe；否则找 PATH 里的 python 或常见 Python310；
+    找到会写入 唱歌设置 的 python。
+- Ollama（可选）：
+  * 检测 http://127.0.0.1:11434 是否在线；未运行只提示（向量记忆回退词法召回）；
+    装好后在 设置 → 记忆 → 向量记忆 可改 serviceUrl。
+- ffmpeg（B站抽帧 / 语音 / 唱歌）：
+  * 依次找 环境变量 FFMPEG → PATH → plugin\vendor\bili-tools\bin → voice-runtime\tools\bin →
+    RVC 根目录；找不到会提示 winget install ffmpeg 或设置 FFMPEG 环境变量。
+
+八、外部服务指引
+----------------
+- SnowLuma：装好后启动，QQ 扫码登录；在设置页填 ws/http/token；打开自动启动。
+- Ollama：安装后执行 ollama pull bge-m3；
+  设置 → 记忆 → 向量记忆 serviceUrl 默认 http://127.0.0.1:11434。
+- 豆包：安装并登录；安装程序会自动探测/询问 Doubao.exe 路径（插件会自动带调试端口 9222 拉起）；
+  设置 → 豆包 里只有豆包闲聊配置。
+- B站：设置 → B站 扫码/填 cookie；凭据只存本机。
+
+九、验证
+--------
+- 设置 → 概览 → 一键检查。
+- 或命令行（在 程序目录\plugin 下）：
+  node tests/run-all.mjs                 应 52/52
+  node eval/run-behavior.mjs             应 55/55
+  node scripts/real-smoke.mjs --base <DSH地址> --data <数据目录>   应 13/13
+
+十、常见问题
+------------
+- 安装提示找不到主包：把 SurfCore一体版-主包-v0.1.0.zip 和 安装.bat 放同一目录，或 -MainPack 指定。
+- 插件列表看不到：确认 DSH 版本与 profile；或手动「添加插件」选 plugin 目录。
+- QQ 不连：检查 SnowLuma 是否运行、端口、token、白名单。
+- 语音 pending：runtimeDir 是否指向已安装的运行时；GSV 启动需要 40–55 秒。
+- 唱歌 pending：qq-ai-sing 的 config.local.json 路径（rvcHome/uvrHome/rvcPy/uvrPy）
+  是否改到目标机；设置 → 语音 → 唱歌设置 里的 root / python / script 也要指向目标机。
+- 向量记忆慢/失败：确认 Ollama 在跑、bge-m3 已拉取；失败会回退词法召回。
+- 导入数据整包提示先安装：先运行「安装.bat」装主包，再运行「导入数据整包.bat」。
+- 导入提示密码错误：数据整包已用 AES-256 加密，密码请向作者获取。
+- 数据整包导入后角色不对：设置 → 角色 里点「加载」切到白米或大肥鱼。
+- 版本不一致：安装脚本已警告；若启动报错，按脚本输出的手动步骤回退
+  （删除插件行 / 恢复备份）。
+
+十一、备份与卸载
+----------------
+- 安装脚本修改 profile 前会备份 package.json / cordis.patch.yml；
+  旧程序目录改名备份；导入数据整包前会备份现有数据目录。
+- 卸载：运行「卸载.bat」（或 卸载.ps1；移除依赖、bundles 条目、目录联接和程序目录，保留数据目录），或 DSH 插件页移除。
+- 数据目录建议定期备份（设置 → 角色 → 导出角色包）。
+
+十二、凭据与隐私
+----------------
+- 本包不含任何账号凭据；secrets.json、bili/credentials.json 需在目标机自行生成/填写。
+- 请勿把填写后的 secrets.json 发给别人。

@@ -1,0 +1,83 @@
+SurfCore 一体版 — 语音运行时安装配方（TTS / ASR）
+====================================================
+
+一、这是什么
+------------
+语音模块需要一份本地运行时（默认放在 `<数据目录>\runtime\voice-runtime`，约 7GB）：
+- voxd：本地语音服务（默认 http://127.0.0.1:8765），负责 TTS 路由/缓存
+- GPT-SoVITS（GSV）：本地音色合成（默认 127.0.0.1:9880），当前音色 unified-voice-v3（klee-gsv）
+- SenseVoiceSmall：本地语音识别（ASR，默认 127.0.0.1:8768，可 CPU）
+- piper：中文回退音色 zh_CN-huayan-medium.onnx
+- ffmpeg：音频转码（tools\bin\ffmpeg.exe）
+
+主包只带「当前 GSV 音色权重」和本机补丁；公共底模/运行环境不随包，按本配方装。
+不装时语音模块显示 pending，不影响 QQ 文字/记忆/日记/B站/桌宠/绘图。
+
+二、来源（当初下载处）
+----------------------
+1. 语音包仓库（插件自带语音包管理器也指向这里）
+   https://github.com/Mieksido/surfvoicelocal
+   release v0.1.0 的 models.json 记录：
+   - voice-local-vendor-part-00 ~ part-03（共 4 卷，合计约 1.84GB）
+   - voice-local-models.tar.gz（约 58MB）
+   - voice-local-voicepack.tar.gz（约 2.5MB）
+   （本机原 `runtime\voice-local\models.json` 里就是这些地址）
+2. GPT-SoVITS：https://github.com/RVC-Boss/GPT-SoVITS
+   （代码在 voice-runtime\vendor\GPT-SoVITS\code；api_v2.py 等）
+3. SenseVoice：https://github.com/FunAudioLLM/SenseVoice
+   模型：ModelScope `iic/SenseVoiceSmall`
+4. piper 中文语音：`zh_CN-huayan-medium.onnx`（piper-voices）
+5. ffmpeg Windows 构建（BtbN/FFmpeg-Builds 或 gyan.dev）
+6. Python 3.10 x64（或 3.13）用于创建 `.venv` / `.venv-gsv`
+
+三、主包自带的文件
+------------------
+- weights\gsv\unified-voice-v3-e10.ckpt
+- weights\gsv\unified-voice-v3_e8_s520.pth
+- overlays\voice\tools\voice-input\asr-server.py   （ASR 服务，支持 ASR_DEVICE=auto|cuda|cpu）
+- overlays\voice\gsv.bat                          （含 set CUDAGraph=0，省约 230MB 显存）
+- overlays\voice\logs\gsv\tts_infer.yaml          （GSV 权重配置模板）
+- overlays\voice\config.toml                      （voxd 配置模板）
+
+四、安装步骤
+------------
+1. 安装 Python 3.10 x64（勾 Add to PATH）和 ffmpeg。
+2. 安装语音包（两种任选）：
+   A. 插件设置 → 语音 → 语音包 → 安装「本地语音包」（走 GitHub Mieksido/surfvoicelocal）；
+      装好后把目录改名为 voice-runtime 或在设置里指向 runtime/voice-local。
+   B. 手动：按上面 release 的 4 个分卷 + models + voicepack 下载解压到
+      `<数据目录>\runtime\voice-runtime`，再在该目录执行：
+      `.venv\Scripts\python.exe -m pip install -r <voxd 依赖>`（或按仓库 scripts\bootstrap-env.mjs 初始化）
+3. 复制当前音色权重：
+   - weights\gsv\unified-voice-v3-e10.ckpt      → `<voice-runtime>\models\unified-voice-v3\`
+   - weights\gsv\unified-voice-v3_e8_s520.pth   → `<voice-runtime>\models\unified-voice-v3\`
+4. 复制本机补丁（覆盖到对应位置）：
+   - overlays\voice\tools\voice-input\asr-server.py → `<voice-runtime>\tools\voice-input\asr-server.py`
+   - overlays\voice\gsv.bat → `<voice-runtime>\gsv.bat`
+   - overlays\voice\logs\gsv\tts_infer.yaml → `<voice-runtime>\logs\gsv\tts_infer.yaml`
+   - overlays\voice\config.toml → `<voice-runtime>\config.toml`（按需改端口/设备）
+5. 编辑 `<voice-runtime>\logs\gsv\tts_infer.yaml`：
+   把 t2s_weights_path / vits_weights_path 改成目标机绝对路径（正斜杠），例如：
+   t2s_weights_path: D:/.../runtime/voice-runtime/models/unified-voice-v3/unified-voice-v3-e10.ckpt
+   vits_weights_path: D:/.../runtime/voice-runtime/models/unified-voice-v3/unified-voice-v3_e8_s520.pth
+6. 插件设置 → 语音：
+   - 语音运行时目录：runtime/voice-runtime
+   - ASR 运行设备：cpu（省 1.1GB 显存；有富余可改 auto/cuda）
+   - 默认音色：klee-gsv
+7. 设置 → 概览 → 一键检查 / 拉起（或直接运行 `<voice-runtime>\run.bat`，它会拉起 gsv.bat + voxd）。
+
+五、验证
+--------
+- TTS：GET http://127.0.0.1:8765/v1/health 应 200；POST /v1/speak 返回音频
+- GSV：GET http://127.0.0.1:9880/ 或看日志；首次启动约 40–55 秒才 ready
+- ASR：GET http://127.0.0.1:8768/health 应 {"ok":true,"model":"iic/SenseVoiceSmall","device":"cpu"}
+- 插件体检：设置 → 概览 → 一键检查（voice 模块 ready）
+
+六、常见问题
+------------
+- 语音模块一直 pending：看 runtimeDir 是否指对；GSV 启动需要 40–55 秒。
+- 缺 DLL / torch 报错：用 `.venv-gsv\Scripts\python.exe -m pip install -r vendor\GPT-SoVITS\code\requirements.txt`
+  重装依赖（CUDA 版 torch 按显卡驱动选 cu118/cu121/cu128）。
+- 显存不够：voice.asr.device 保持 cpu；gsv.bat 保留 set CUDAGraph=0。
+- 端口被占：8765 / 9880 / 8768 需空闲。
+- 不要把 30s keep-alive 改回去（曾试：冷启动 3s 超过召回 2s 超时，已回滚）。

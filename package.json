@@ -1,0 +1,51 @@
+{
+  "name": "@local/surfcore-unified",
+  "version": "0.1.0",
+  "private": true,
+  "description": "SurfCore 一体版：随 DSH 启停的统一 QQ、人物记忆、日记、梗百科、桌宠、语音、B站与豆包（画画、问答、闲聊）插件。",
+  "type": "module",
+  "main": "./index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./core": "./lib/core.js",
+    "./modules": "./lib/modules/index.js",
+    "./qq-tool-restrict": "./qq-tool-restrict.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "qq-tool-restrict.js",
+    "lib",
+    "vendor",
+    "locale",
+    "docs",
+    "icon.svg",
+    "cordis.patch.yml",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=22.12.0",
+    "dsh": ">=0.3.0-rc.2"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": []
+    }
+  },
+  "scripts": {
+    "test": "node tests/run-all.mjs",
+    "check": "node --check index.js && node --check client.js",
+    "smoke": "node scripts/smoke-test.mjs",
+    "eval": "node eval/run-behavior.mjs",
+    "smoke:real": "node scripts/real-smoke.mjs"
+  }
+}

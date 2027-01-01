@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "SurfCore Unified",
+    "description": "A single DSH plugin for QQ, persona and memory, diary, meme wiki, desktop pet, voice, Bilibili, and Doubao (painting, Q&A, casual chat); no separate bridge process.",
+    "detail": "docs/DETAIL.md"
+  }
+}

@@ -1,0 +1,160 @@
+🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴
+【非商业化声明】本插件及安装包仅供个人学习、研究与交流使用，禁止任何商业用途
+（包括但不限于售卖、付费分发、捆绑销售、商业代部署）。插件引用的第三方插件、工具、
+模型、素材的版权/著作权归各自原作者所有；本插件为非官方个人整合，与原作者/公司
+无隶属或合作关系。如有侵权请联系删除。
+🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴
+
+SurfCore 一体版（DSH 插件）— 插件介绍
+======================================
+
+一、这是什么
+------------
+SurfCore 一体版是一个随 DeepSeek Harness（DSH）启停的插件包（bundle）。
+所有业务模块都在 DSH Host 进程内运行，不再需要独立的 QQ 桥接进程、控制台或桌宠聊天桥。
+
+插件标识：@local/surfcore-unified
+插件版本：0.1.0
+作者：Kaaami
+适配环境：Windows x64，DSH Desktop 0.3.0-rc.2（其他版本安装时会提示风险）
+
+成品目录（压缩包外面）：
+- 插件介绍.txt / 使用说明.txt / 内容清单.txt
+- 安装.bat / 安装.ps1                 安装主包（自带解压流程；自动检测 SnowLuma/豆包/语音/唱歌/Python/Ollama/ffmpeg 路径，找不到会询问）
+- 导入数据整包.bat / 导入数据整包.ps1   导入白米数据整包（自带解压/合并流程）
+- 卸载.bat / 卸载.ps1                 卸载插件
+- SurfCore一体版-主包-v0.1.0.zip       主包
+- 大肥鱼白米数据包.zip                 数据整包（AES-256 加密，密码请向作者获取）
+
+主包（安装程序自动解压到 %USERPROFILE%\.dsh\surfcore-unified-app）：
+插件本体 + 当前音色权重 + 默认角色模板（大肥鱼，空记忆）+ 梗百科词库 + 唱歌试听 + 清理过的 state.db
+数据整包「大肥鱼白米数据包」（可选导入）：白米的人设卡 + 全部记忆/日记/B站记忆 + 配置等
+
+二、包含的 9 个模块
+-------------------
+1. QQ
+   SnowLuma 直连；消息去重、白名单、唤醒/潜水/判断轮；统一出站队列；主动搭话/无聊机制；
+   表情包、图片、语音、拍一拍、合并转发、上线补历史。
+2. QQ 唱歌
+   网易云无损原版优先（失败走 B 站）；UVR 人声分离 + RVC 换声；
+   自动变调、自动副歌、成品自检（破音/抖/断拍/末句顶）、只重唱那句。
+3. 记忆
+   记忆卡、每日维护、向量记忆（bge-m3）、记忆复核、每周反思、成长档案、
+   短期情绪、B站见闻卡、相关记忆注入。
+4. 日记
+   定时生成、手动补写、可选 QQ 推送。
+5. 梗百科
+   本地梗库查询（词库随主包带）。
+6. 桌宠
+   桌宠对话、桌面 overlay、语音、热键 Ctrl+Alt+Z。
+7. 语音
+   本地 TTS（GPT-SoVITS/GSV）+ ASR（SenseVoice，默认 CPU）+ 语音发送/转写。
+8. B站
+   浏览/搜索/视频信息/字幕/抽帧/debrief；互动（评论/动态/收藏/私信/弹幕）；
+   作息、动态同步、群分享、见闻卡。
+9. 绘图
+   豆包桌面客户端生图（CDP 驱动），返回无水印原图。
+
+三、界面
+--------
+设置页 14 个标签：
+概览 / 模型 / 角色 / QQ / 语音 / 桌宠 / B站 / Token 额度 / 观看历史 / 记忆 / 全部参数 / 诊断 / 日记 / 豆包
+
+- 设置 → 角色：人格卡编辑、导出角色包（tar.gz）/ 导出文字版（md）/ 载入角色包 / 导入数据整包
+- 设置 → 语音：本地语音、唱歌语音包（音色选择与试听）、语音包安装、唱歌设置
+- 设置 → 概览：模块状态、一键检查/拉起、SnowLuma 状态、诊断
+
+四、默认角色（模板）与数据整包
+------------------------------
+- 主包默认角色：大肥鱼（char-default）
+  * 只是一份简单的默认模板（蓝色大肥鱼：爱吃、爱睡、爱玩魔方、嘴硬黏人、碎碎念）
+  * 主包不带任何记忆：memory-card.json 的 records 为空
+  * 这只是模板，具体角色卡请用户在「设置 → 角色」里自行修改/完善
+- 数据整包（白米，可选导入）：
+  * 白米（char-xiaojingyu）的人设卡、全部记忆（含旧备份）、日记 43 篇、B站记忆 115 条、
+    轻量记忆/收尾摘要、三个角色、配置等
+  * 导入后当前角色切换为白米；默认角色（大肥鱼）保留为可选角色
+  * 导入方式：运行同目录的「导入数据整包.bat」（会要求输入密码），或安装后在设置页「导入数据整包」（填密码）
+  * 压缩包密码：请向作者获取
+  * 数据整包不含 state.db / knowledge / sing-previews（这三样由主包提供）
+
+五、当前音色
+------------
+- 语音音色：klee-gsv（GSV unified-voice-v3）
+- 唱歌音色：klee_full（可莉·全音域）
+- 权重随主包带（约 1.05GB）；其他 3 个唱歌音色不带
+
+六、数据与存储
+--------------
+- 程序目录：%USERPROFILE%\.dsh\surfcore-unified-app（主包 zip 解压到这里）
+- 数据目录默认：%USERPROFILE%\.dsh\surfcore-unified
+- 可用环境变量 SURFCORE_UNIFIED_DATA_DIR 或插件行 config.dataDir 覆盖
+- 角色数据集中在 characters/<id>/（人格/记忆/状态/对齐/宠物记忆）
+- state.db 存消息、出站队列、kv、用量；config.json 存设置
+- 主包的 state.db 已清理：去掉 qq:memory:* / qq:summary:* 等记忆镜像，
+  并清空 conversations 会话映射（DSH 会话 ID 属于目标机，插件会自动新建会话）；
+  保留聊天记录、出站、用量、唤醒/无聊状态
+- 凭据（QQ accessToken、B站 cookie）只存在目标机本地的 secrets.json / bili/credentials.json，不随包分发
+
+七、运行要求
+------------
+- Windows x64；DSH Desktop（建议 0.3.0-rc.2）
+- 文字功能：DSH 已配置可用模型即可；QQ 需要安装并登录 SnowLuma
+- 语音/唱歌：需要 NVIDIA GPU + CUDA、ffmpeg，以及按 程序目录\docs\recipes 安装的 Python 运行时与公共底模；
+  未安装时模块为 pending，不影响其他功能
+- 向量记忆：可选，需要本机 Ollama + bge-m3
+- 绘图/豆包问答：可选，需要本机豆包桌面客户端
+
+八、本包不包含
+--------------
+- DSH 模型连接/API key、QQ 登录、B站 cookie、SnowLuma/Ollama/豆包客户端
+- 语音/唱歌的公共底模与 Python venv（只给来源和安装配方）
+- 其他 3 个唱歌音色（hualing / delisa / klee）和训练素材
+- 原训练目录、备份、截图、生成图工作区、语音缓存、日志
+
+九、引用的第三方插件 / 工具与作者
+--------------------------------
+以下仅用于标注来源，不代表原作者对本插件的认可或支持；许可证以各项目仓库为准。
+
+- DeepSeek Harness（DSH，宿主应用，不随包分发）
+  作者：DeepSeek — https://github.com/deepseek-ai/deepseek-harness
+- 桌宠插件 dshpet-dshwe 0.4.2（MIT，随包 vendor）
+  作者：Fish-under-sea — https://github.com/Fish-under-sea/dshpet-dshwe
+  （基于 dsh-pet，作者 PC2005-cloud — https://github.com/PC2005-cloud/dsh-pet）
+- SnowLuma / @snowluma/sdk 1.14.20（QQ 桥接，不随包分发）
+  作者：MotricSeven / SnowLuma — https://github.com/SnowLuma/SnowLuma
+- 豆包生图 dsh-doubao-painter（vendor/doubao-painter）
+  作者：liangzz1998 — https://github.com/liangzz1998/dsh-doubao-painter
+- B站工具 bili-tools（vendor/bili-tools）
+  来源：旧 surfcore 内置工具包（原作者未标注）
+- 联网搜索 MCP web-search-mcp（web-search-safe 0.2.0-r4，vendor/web-search-mcp）
+  来源：从旧 surfcore/src 迁移（原作者未标注）
+- 语音包仓库 Mieksido/surfvoicelocal
+  作者：Mieksido — https://github.com/Mieksido/surfvoicelocal
+- GPT-SoVITS（语音 TTS）
+  作者：RVC-Boss — https://github.com/RVC-Boss/GPT-SoVITS
+- RVC（唱歌换声）
+  作者：RVC-Project — https://github.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI
+- UVR（人声分离，v5.6.1）
+  作者：Anjok07 — https://github.com/Anjok07/ultimatevocalremovergui
+- SenseVoice（ASR）
+  作者：FunAudioLLM — https://github.com/FunAudioLLM/SenseVoice
+- piper（中文回退语音）
+  作者：rhasspy — https://github.com/rhasspy/piper
+- ffmpeg（音频工具）
+  FFmpeg 团队 — https://ffmpeg.org
+- Ollama（向量记忆，可选）
+  作者：Ollama — https://github.com/ollama/ollama
+- bge-m3（向量模型，可选）
+  作者：BAAI（北京智源人工智能研究院） — https://huggingface.co/BAAI/bge-m3
+- 豆包桌面客户端（绘图/问答，可选，不随包分发）
+  作者：字节跳动 — 官方客户端
+- 原版 SurfCore（旧版 QQ/B站 桥接插件，本插件由旧版迁移/重构而来）
+  作者：Mieksido — https://github.com/Mieksido/surfcore （MIT，v0.8.9）
+- SurfCore 配套仓库（语音 / 桌宠）
+  作者：Mieksido — https://github.com/Mieksido/surfvoicelocal
+  https://github.com/Mieksido/surfvoicecloud
+  https://github.com/Mieksido/surfpet
+- 原版梗百科 dsh-memewiki 0.1.20（梗百科词库来源）
+  作者：thawline — https://github.com/thawline/dsh-memewiki （社区：https://cnmeme.wiki）
+- 旧版功能来源：旧 surfcore 项目（作者 Mieksido）

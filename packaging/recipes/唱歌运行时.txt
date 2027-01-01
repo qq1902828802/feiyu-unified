@@ -1,0 +1,89 @@
+SurfCore 一体版 — 唱歌运行时安装配方（RVC + UVR）
+===================================================
+
+一、这是什么
+------------
+QQ 唱歌流水线（qq-ai-sing）需要两套本地运行时（默认放在 D:\sing-runtime\RVC 与 D:\sing-runtime\UVR，约 14.6GB）：
+- RVC（Retrieval-based-Voice-Conversion-WebUI）：人声换声（当前音色 klee_full）
+- UVR（Ultimate Vocal Remover v5.6.1）：人声/伴奏分离（MelBandRoformer）
+- ffmpeg / ffprobe：音频转码
+- 需要 NVIDIA GPU + CUDA（唱歌时约 4–5GB 显存）
+
+主包只带「当前音色权重」、qq-ai-sing 代码和本机补丁；公共底模/Python 环境不随包，按本配方装。
+不装时唱歌模块 pending/报错，不影响 QQ 文字/记忆/日记/B站/桌宠/绘图。
+
+二、来源（当初下载处）
+----------------------
+1. RVC：https://github.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI
+   本机目录结构：assets\{hubert,rmvpe,weights}、logs\、configs\、infer\、gui_v1.py、infer-web.py、runtime\python.exe
+   公共底模：hubert_base.pt、rmvpe.pt、rmvpe.onnx（上游仓库 / HuggingFace）
+2. UVR：https://github.com/Anjok07/ultimatevocalremovergui
+   本机版本：v5.6.1（UVR_Patch_12_8_24_23_30_BETA，commit 9ffd8f2），目录 UVR-beta\
+   依赖：venv\（Python 3.10/3.11 环境，requirements-no-playsound.txt）
+3. 人声分离模型：
+   - MelBandRoformer.ckpt（约 871MB）
+   - config_vocals_mel_band_roformer_kim.yaml
+   （放 UVR\models\；上游 Kim_Vocal_2 / Mel-Band Roformer 权重）
+4. ffmpeg / ffprobe（Windows 构建；放 RVC 根目录或 PATH）
+5. qq-ai-sing 代码：主包已带（安装脚本会复制到 `<数据目录>\qq-ai-sing`）
+
+三、主包自带的文件
+------------------
+- weights\sing\klee_full.pth
+- weights\sing\klee_full\added_IVF6549_Flat_nprobe_1_klee_full_v2.index
+- qq-ai-sing\（流水线代码、测试、配置模板）
+- 不包含：hualing / delisa / klee 三个旧音色权重、训练素材
+
+四、安装步骤
+------------
+1. 安装 RVC（上游仓库或整合包），保证目录里有：
+   - runtime\python.exe（RVC 自带 Python 运行时）
+   - assets\hubert\hubert_base.pt
+   - assets\rmvpe\rmvpe.pt、rmvpe.onnx
+   - assets\weights\、logs\、configs\、infer\
+2. 复制当前唱歌音色权重：
+   - weights\sing\klee_full.pth → `<RVC>\assets\weights\klee_full.pth`
+   - weights\sing\klee_full\added_IVF6549_Flat_nprobe_1_klee_full_v2.index
+       → `<RVC>\logs\klee_full\added_IVF6549_Flat_nprobe_1_klee_full_v2.index`
+3. 安装 UVR v5.6.1：
+   - 仓库放到 `D:\sing-runtime\UVR\UVR-beta\`
+   - 建 venv 并装依赖：`python -m venv D:\sing-runtime\UVR\venv`，再装 requirements-no-playsound.txt
+   - MelBandRoformer.ckpt + config_vocals_mel_band_roformer_kim.yaml 放 `D:\sing-runtime\UVR\models\`
+4. 安装 ffmpeg / ffprobe 到 `D:\sing-runtime\RVC\`（或 PATH）。
+5. 编辑 `<数据目录>\qq-ai-sing\pipeline\config.local.json`（安装脚本会生成模板）：
+   {
+     "dataRoot": "<数据目录>/qq-ai-sing-data",
+     "voiceId": "klee_full",
+     "voiceLabel": "可莉（全音域）",
+     "rvcHome": "D:/sing-runtime/RVC",
+     "rvcModel": "klee_full.pth",
+     "rvcIndex": "klee_full/added_IVF6549_Flat_nprobe_1_klee_full_v2.index",
+     "uvrHome": "D:/sing-runtime/UVR",
+     "uvrWeight": "MelBandRoformer.ckpt",
+     "uvrConfig": "config_vocals_mel_band_roformer_kim.yaml",
+     "rvcPy": "D:/sing-runtime/RVC/runtime/python.exe",
+     "uvrPy": "D:/sing-runtime/UVR/venv/Scripts/python.exe"
+   }
+   注意：config.local.json 必须是合法 JSON（不能有注释）。
+6. 插件设置 → 语音 → 唱歌设置：
+   - 唱歌数据目录 root：`<数据目录>\qq-ai-sing-data`（jobs/runs 都在其下）
+   - 翻唱 Python 解释器 python：`D:\sing-runtime\RVC\runtime\python.exe`
+   - 翻唱提交入口 script：`<数据目录>\qq-ai-sing\pipeline\cover_job.py`
+   - 首选音源：网易云（默认）或 B站
+   - 显卡最低空闲显存：默认 5500 MiB（可调）
+7. 设置 → 语音 → 唱歌语音包：点「刷新音色」，确认 klee_full 显示可用（可用性检查读 config.local.json 的 rvcHome）。
+
+五、验证
+--------
+- 冒烟：`D:\sing-runtime\RVC\runtime\python.exe <数据目录>\qq-ai-sing\pipeline\hq_cover\rvc_stage.py ...`
+  （或直接让 QQ 点一首短歌，看任务目录 job json）
+- 插件体检：设置 → 概览 → 一键检查（qq-sing 模块 ready）
+- 首次唱歌前插件会主动卸载 Ollama 嵌入模型，腾约 0.7GB 显存
+
+六、常见问题
+------------
+- 提示「显卡被占用，暂时唱不了」：等 GPU 空闲，或调低 gpuMinFreeMib（0 = 不检查）。
+- 找不到模型/索引：检查 config.local.json 的 rvcModel/rvcIndex 与 RVC 目录下文件是否一致。
+- UVR 报错：确认 venv 依赖和 MelBandRoformer.ckpt/yaml 路径。
+- 网易云没有原版：会返回 NeedsReview，走 B站兜底（bili_search 找歌名+歌手、5 分钟以内、非伴奏/钢琴/教学）。
+- qq-ai-sing 的 pipeline\secrets\netease_cookies.json 需要目标机自己提供（主包不含凭据）。

@@ -1,0 +1,7 @@
+node_modules/
+vendor/dshpet-dshwe/
+*.log
+*.bak-*
+*.tmp
+.DS_Store
+eval/reports/
