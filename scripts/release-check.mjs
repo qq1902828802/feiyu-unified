@@ -96,7 +96,7 @@ else {
   try {
     const entries = tarList(mainZip);
     const hasManifest = entries.includes('manifest.json');
-    const hasStateDb = entries.some((e) => e.endsWith('主包数据模板/state.db'));
+    const hasStateDb = entries.some((e) => /(^|\/)state\.db$/.test(e)); // tar 列中文名可能编码不一致，按文件名判断
     const hasSrc = entries.some((e) => /^plugin\/src\/identity-guard\.js$/.test(e));
     const hasPluginPkg = entries.includes('plugin/package.json');
     if (hasManifest && hasStateDb && hasPluginPkg) pass('主包条目完整', `${entries.length} 个条目`);
