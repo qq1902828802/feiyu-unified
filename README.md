@@ -139,6 +139,10 @@ node scripts/real-smoke.mjs --base http://127.0.0.1:<port> --data <dataDir>   # 
 
 新版打包发布流程见 [docs/RELEASE.md](docs/RELEASE.md)：一条命令生成 `SurfCore-main-v<版本>.zip`、`SurfCore-baimi-data-pack.zip`、`SurfCore-docs-v<版本>.zip` 和 `release-manifest.json`，再用 `scripts/publish-release.mjs` 上传 GitHub Release。
 
+## 交接
+
+双击仓库根目录的 `交接.bat`（或运行 `node scripts/handoff.mjs`）会生成一份交接文档到 `桌面\surfcore-handoff\`：包含仓库/提交状态、DSH 模块健康、当前角色与数据概况、最近完成、待办、脱敏后的关键配置和常用命令。只生成文档，不改代码、不提交、不发布。
+
 ## License
 
 [MIT](LICENSE) — 保留原 SurfCore 版权声明（Copyright (c) 2026 Derpyu520 and qq-bridge / QSH contributors）及 Kaaami 的修改版权。
