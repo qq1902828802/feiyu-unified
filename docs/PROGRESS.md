@@ -1885,3 +1885,11 @@
   - 负例：fixture 放含敏感串的普通文件 → 打包失败（脱敏检查失败）且不产出主包 zip；默认拒绝脏工作树（临时 git 仓库验证守卫函数 + 本仓库脏时真实 build 不带 `--allow-dirty` 被拒）。
 - 抽公共校验：新增 `scripts/lib/package-checks.mjs`（`assertCleanWorktree`/`dirtyEntries`、`listUserTables`/`scanDbForForbidden`/`inspectStateDb`、`findTar`/`tarList`），`build-portable-package.mjs` 与 `release-check.mjs` 改为复用，行为不变；`scripts/lib/forbidden-rules.mjs` 导出 `FORBIDDEN_SAMPLES` 并由其生成 `FORBIDDEN_RE`（规则字面量仍只在该文件内，测试不重复写真实值），新旧正则源码等价性已校验。
 - 验证：`node tests/run-all.mjs` **60/60**（~58s）；`npm run verify` 全绿（60/60 + eval 55/55 + smoke OK + third-party patches OK）。
+
+## 发布 v0.1.2（2027-01-01 23:20）
+- 发版前语音演练（DSH 51699，插件为最新代码）：杀 voxd 后 **77s** 自动重启恢复（GSV PID 44092 保持不变，新 voxd PID 40408）；杀 GSV 后 **102s** 自动拉起 `gsv.bat`（voxd PID 40408 保持不变，新 GSV PID 14996）；恢复后 TTS `/api/voice/preview` 200（137,324 bytes / 2860ms）、`check-all` **36/36**、voice ready/owned=true。
+- 版本与文档：`package.json` 0.1.1 → **0.1.2**；`README.md` 的 Release 链接/附件名更新为 v0.1.2、测试数更新为 60；`docs/RELEASE.md` 测试数 55/55 → 60/60、示例版本 0.1.2。提交 `280d872`（release: v0.1.2）已推送。
+- 打包自检（真实数据目录 + 真实权重，密码从本机 `self-identity.json` 的 userId 读取、仅环境变量传入）：`release-check.mjs` **14/14 通过**；主包 `SurfCore-main-v0.1.2.zip` 820.7 MB（manifest 4627 文件，条目 5199，`plugin/src/identity-guard.js` 在包内、plugin 版本 0.1.2）；数据整包 `SurfCore-baimi-data-pack.zip` 13.4 MB（191 文件，AES-256，当前角色 char-xiaojingyu）；文档包 `SurfCore-docs-v0.1.2.zip` 16.3 KB（3 文件）；模板 `state.db` 6 表全 0 行、敏感串 0 命中；产物级脱敏扫描 0 命中。
+- 发布：tag `v0.1.2` → `280d872e5ce3291b8ad5968991d295373859d140`，Release https://github.com/qq1902828802/feiyu-unified/releases/tag/v0.1.2 已创建，3 个附件上传完成（API 复核 uploaded：main 860,564,409 bytes / data 14,015,947 bytes / docs 16,699 bytes），Release 说明含 v0.1.1 以来的更新摘要。
+- 未重打 v0.1.1；`runtime/voice-local` 未动。
+- 后续可选（未做）：`packaging/导入数据整包.ps1` 的 PowerShell 端到端回归（P2-3 遗留，本次未改数据包逻辑）；发版 preflight 脚本（发版频率上来后再做）。
