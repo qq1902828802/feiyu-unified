@@ -1917,3 +1917,10 @@
 - 测试：重写 test-qq-conversation-modes / test-qq-gate-behavior / test-advanced / test-settings-schema / test-budget-scope / test-qq-mark-read-count；`run-all` 60/60、eval 55/55、smoke OK。
 - 线上：plugin disable→enable 加载新代码 → config 迁移并 POST 保存（mode=free）；qq ready/connected。
 - 备份：config.json.bak-before-reply-modes-20270102。
+
+### QQ 双回复模式 UI 调整 + reply 冷却读数修复（2027-01-02 04:15）
+- 自由回复模式卡片：把当前未启用的两块（本地过滤 6 项、鱼群保护 21 项）收进「展开未启用设置（N 项）」折叠栏；保守回复模式卡片同样把本地过滤 6 项收进折叠栏。
+- 三张回复模式卡片（按群回复模式 / 自由回复模式 / 保守回复模式）只在设置右上角「高级模式」显示，简易模式隐藏。
+- 修 bug：自由模式 reply 后冷却原来写死 30000ms，改成读 `free.replyCooldownMs`（默认 30000）。
+- 测试：test-qq-conversation-modes 增加 replyCooldownMs=5000 生效断言；client-load / client-contract / conversation-modes 通过。
+- 已 plugin disable→enable 重载新代码；qq ready/connected。

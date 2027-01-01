@@ -276,6 +276,7 @@ window.__ModuleLoader__.load({
       const [qqSessions, setQqSessions] = useState([]);
       const [qqSessionBusy, setQqSessionBusy] = useState("");
       const [qqSessionNotice, setQqSessionNotice] = useState("");
+      const [replyOffOpen, setReplyOffOpen] = useState({});
       const [modelSync, setModelSync] = useState(null);
       const [modelSyncProvider, setModelSyncProvider] = useState("");
       const [modelSyncModel, setModelSyncModel] = useState("");
@@ -1361,12 +1362,21 @@ window.__ModuleLoader__.load({
           h("div", { className: "scu-actions" }, h("button", { type: "button", className: "scu-btn", onClick: () => void loadQqSessions() }, "刷新会话列表")));
       }
 
-      function qqModeFieldsCard(title, prefix) {
+      function qqModeFieldsCard(title, prefix, disabledPrefixes = []) {
         const fields = allFields.filter((f) => f.path.startsWith(prefix));
         if (!fields.length) return null;
+        const isOff = (f) => disabledPrefixes.some((p) => f.path.startsWith(p));
+        const mainFields = fields.filter((f) => !isOff(f));
+        const offFields = fields.filter(isOff);
+        const offOpen = Boolean(replyOffOpen[prefix]);
         return h("div", { className: "scu-card" },
           h("h4", null, title),
-          h("div", { className: "scu-fields" }, fields.map(fieldRow)));
+          h("div", { className: "scu-fields" }, mainFields.map(fieldRow)),
+          offFields.length ? h("div", null,
+            h("div", { className: "scu-actions", style: { marginTop: "8px" } },
+              h("button", { type: "button", className: "scu-btn", onClick: () => setReplyOffOpen((prev) => ({ ...prev, [prefix]: !prev[prefix] })) },
+                offOpen ? "收起未启用设置" : `展开未启用设置（${offFields.length} 项）`)),
+            offOpen ? h("div", { className: "scu-fields" }, offFields.map(fieldRow)) : null) : null);
       }
 
       function qqReplyModesView() {
@@ -1400,8 +1410,8 @@ window.__ModuleLoader__.load({
                     h("option", { value: "free" }, "自由回复模式"),
                     h("option", { value: "conservative" }, "保守回复模式")))))
               : h("div", { className: "scu-hint", style: { marginTop: "8px" } }, "白名单里还没有群：先到「管理员与白名单」的 QQ 群白名单里加群。")),
-          qqModeFieldsCard("自由回复模式", "advanced.socialV2.free."),
-          qqModeFieldsCard("保守回复模式", "advanced.socialV2.conservative."));
+          qqModeFieldsCard("自由回复模式", "advanced.socialV2.free.", ["advanced.socialV2.free.localFilter", "advanced.socialV2.free.fishGuard."]),
+          qqModeFieldsCard("保守回复模式", "advanced.socialV2.conservative.", ["advanced.socialV2.conservative.localFilter"]));
       }
 
       function schemaTabView(tabDef) {
@@ -1426,7 +1436,7 @@ window.__ModuleLoader__.load({
         }
         return h("div", null,
           activeModuleCard ? overviewModuleCard(activeModuleCard) : null,
-          tab === "qq" ? qqReplyModesView() : null,
+          tab === "qq" && !simpleMode ? qqReplyModesView() : null,
           tab === "qq" ? qqSessionsCard() : null,
           basicCount > 0
             ? basicGroups.map((g) => h("div", { className: "scu-card", key: g.id },

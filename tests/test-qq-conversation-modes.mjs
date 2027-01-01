@@ -174,7 +174,7 @@ try {
           enabled: true,
           conversation: { mode: convMode },
           conservative: { probability: 0, fishGuard: { enabled: false }, tokenGuardEnabled: false },
-          free: { fishGuard: { enabled: false } },
+          free: { fishGuard: { enabled: false }, replyCooldownMs: 5000 },
         },
       },
     });
@@ -252,7 +252,8 @@ try {
     assert.ok(rp.includes('【回复】'), 'reply prompt has reply marker');
     assert.ok(rp.includes('【安静收尾】'), 'reply prompt is the full incremental prompt');
     assert.ok(rp.includes('今天中午吃啥'), 'reply prompt includes the message');
-    assert.ok(advState(core, 'group:2001').replyCooldownUntil > Date.now(), 'reply sets 30s cooldown');
+    const cooldownLeft = advState(core, 'group:2001').replyCooldownUntil - Date.now();
+    assert.ok(cooldownLeft > 0 && cooldownLeft <= 5000, 'reply sets the free.replyCooldownMs cooldown (5000ms in this test)');
     await core.stop(); core = null;
   }
 
