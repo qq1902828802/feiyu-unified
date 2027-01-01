@@ -6,10 +6,10 @@ import path from 'node:path';
 import { createUnifiedCore } from '../lib/core.js';
 import { normalizeConfig } from '../lib/config.js';
 import { createQQModule } from '../lib/modules/qq.js';
-import { ACTIVE_MAX_MS, advState, advStateNow, enterActive, evaluateWakeGate, leaveActive, conversationMode, recordJudgeRound, saveAdvState, judgeRateInfo } from '../lib/advanced/qq-gate.js';
+import { ACTIVE_MAX_MS, advState, advStateNow, evaluateWakeGate, conversationMode, recordJudgeRound, saveAdvState, judgeRateInfo } from '../lib/advanced/qq-gate.js';
 
 // 对话模式：original（原来的模式，去掉 wait）/ always（每条新消息交给模型判断回不回）。
-// original：直呼 → active（10 分钟兜底）；潜水/触发照旧；qq_set_wake_config 可用（无 preSleepWait 门禁）。
+// original：逐条闸门（直呼只回这一条，不再自动进 active；提问/5% 概率/手动 triggers）；qq_set_wake_config 可用（无 preSleepWait 门禁）。
 // always：每条群消息立即进判断轮（瘦身 prompt：未读+最近+判断指令）；模型回 reply → 同会话补完整增量回复；skip → 标 skipped、不注入；
 //         直呼不走判断轮直接完整回复；普通判断轮 10 分钟 10 次限流（点名不算）；reply 后 30 秒冷却；每日花费 45 元上限。
 
@@ -43,7 +43,7 @@ async function waitFor(fn, timeout = 3000) {
   const key = 'group:20001';
   const t0 = 1_000_000;
 
-  // original：diving 下普通消息不唤醒；@ 唤醒；enterActive 后普通消息唤醒；到期自动回默认
+  // original：diving 下普通消息不唤醒；@ 只叫醒这一条，不再自动进入 10 分钟 active
   const core = makeCore({ wake: { defaultMode: 'diving', recommendedQuestion: false, recommendedProbability: 0 } });
   const diving = evaluateWakeGate(core, key, {}, { text: '普通群聊消息' }, { now: t0 });
   assert.equal(diving.wake, false);
@@ -51,9 +51,24 @@ async function waitFor(fn, timeout = 3000) {
   const at = evaluateWakeGate(core, key, {}, { text: '@机器人', atSelf: true }, { now: t0 });
   assert.equal(at.wake, true);
   assert.equal(at.reason, 'atMention');
-  enterActive(core, key, t0);
+  const afterAt = evaluateWakeGate(core, key, {}, { text: '普通群聊消息' }, { now: t0 + 1000 });
+  assert.equal(afterAt.wake, false, 'direct wake no longer enters a 10-minute active window');
+  assert.equal(afterAt.reason, 'diving');
+  // 5% 概率搭话：同一条消息重试结果稳定，且 5% 下偶尔命中、大多数不中
+  const coreProb = makeCore({ wake: { defaultMode: 'diving', recommendedQuestion: false, recommendedProbability: 0.05 } });
+  let probHits = 0;
+  for (let i = 0; i < 200; i += 1) {
+    const r = evaluateWakeGate(coreProb, key, { id: 5000 + i }, { text: `普通群聊消息 ${i}` }, { now: t0 });
+    if (r.wake) { probHits += 1; assert.equal(r.reason, 'probability'); }
+  }
+  assert.ok(probHits > 0 && probHits < 200, `5% probability should wake some but not all (got ${probHits}/200)`);
+  // 手动 active（qq_set_wake_config）仍生效，activeUntil 到期自动回潜水
+  const activeState = advState(core, key);
+  activeState.mode = 'active';
+  activeState.activeUntil = t0 + ACTIVE_MAX_MS;
+  saveAdvState(core, key, activeState);
   const active = evaluateWakeGate(core, key, {}, { text: '普通群聊消息' }, { now: t0 + 1000 });
-  assert.equal(active.wake, true, 'original active mode wakes non-direct group messages');
+  assert.equal(active.wake, true, 'manual active mode wakes non-direct group messages');
   assert.equal(active.reason, 'active');
   const expired = evaluateWakeGate(core, key, {}, { text: '普通群聊消息' }, { now: t0 + ACTIVE_MAX_MS + 1 });
   assert.equal(expired.wake, false);
@@ -61,7 +76,6 @@ async function waitFor(fn, timeout = 3000) {
   const after = advState(core, key);
   assert.equal(after.mode, 'diving');
   assert.equal(after.activeUntil, 0);
-  leaveActive(core, key, t0);
   assert.equal(advStateNow(core, key, t0 + 5).mode, 'diving');
 
   // always：直呼立即；非直呼立即进判断轮（reason=judge，无窗口、不重试等待）
@@ -159,7 +173,7 @@ try {
     dsh.emit({ id: sessionId }, { type: 'turn/end', data: { turn: 1 } });
   };
 
-  // original 模式：@ 唤醒 → active；qq_set_wake_config(diving) 无 wait 门禁可直接设
+  // original 模式：@ 唤醒只回这一条（不再自动进 active）；qq_set_wake_config 仍可手动设 active/diving
   {
     const env = makeEnv('original');
     core = env.core;
@@ -167,13 +181,16 @@ try {
     assert.ok(await waitFor(() => env.tools.has('qq_read')), 'tools should register');
     env.qq._testing.onSnowEvent(groupEvent(9100, [{ type: 'at', data: { qq: '999' } }, { type: 'text', data: { text: ' 在吗' } }]));
     assert.ok(await waitFor(() => env.fakeDsh.prompts.length === 1), 'atMention should wake in original mode');
-    const active = advState(core, 'group:2001');
-    assert.equal(active.mode, 'active', 'direct wake enters active in original mode');
-    assert.ok(active.activeUntil > Date.now());
+    const afterAt = advState(core, 'group:2001');
+    assert.notEqual(afterAt.mode, 'active', 'direct wake no longer enters active in original mode');
+    assert.equal(afterAt.activeUntil, 0);
     const sessionId = env.fakeDsh.prompts[0].sessionId;
     const raw = await env.tools.get('qq_control').execute({ method: 'qq_set_wake_config', mode: 'diving' }, { agent: { id: sessionId } });
     assert.ok(JSON.parse(raw).ok, 'qq_set_wake_config diving works without wait gate');
     assert.equal(advState(core, 'group:2001').mode, 'diving');
+    const rawActive = await env.tools.get('qq_control').execute({ method: 'qq_set_wake_config', mode: 'active' }, { agent: { id: sessionId } });
+    assert.ok(JSON.parse(rawActive).ok, 'manual qq_set_wake_config(active) still works');
+    assert.ok(advState(core, 'group:2001').activeUntil > Date.now(), 'manual active keeps the 10-minute cap');
     // wait 工具不存在
     await assert.rejects(() => env.tools.get('qq_read').execute({ method: 'qq_wait_for_messages', timeoutMs: 5000 }, { agent: { id: sessionId } }), /未知 method/);
     await core.stop(); core = null;

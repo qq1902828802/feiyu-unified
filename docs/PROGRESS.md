@@ -1893,3 +1893,12 @@
 - 发布：tag `v0.1.2` → `280d872e5ce3291b8ad5968991d295373859d140`，Release https://github.com/qq1902828802/feiyu-unified/releases/tag/v0.1.2 已创建，3 个附件上传完成（API 复核 uploaded：main 860,564,409 bytes / data 14,015,947 bytes / docs 16,699 bytes），Release 说明含 v0.1.1 以来的更新摘要。
 - 未重打 v0.1.1；`runtime/voice-local` 未动。
 - 后续可选（未做）：`packaging/导入数据整包.ps1` 的 PowerShell 端到端回归（P2-3 遗留，本次未改数据包逻辑）；发版 preflight 脚本（发版频率上来后再做）。
+
+## QQ original：去掉直呼后 10 分钟活跃 + 恢复 5% 概率搭话（2027-01-02 03:05）
+- 用户要求：original 直呼后不再自动进 10 分钟 active；把 5% 随机搭话加回来。
+- 代码：`lib/modules/qq.js` 删除直呼后 `enterActive` 调用（`conversationMode` 引用一并移除）；`lib/prompt-blocks.js` 【活跃期】文案改为「直呼只处理这一条，不自动活跃；手动 qq_set_wake_config(active) 仍可用（10 分钟兜底）」；`lib/settings-schema.js` 对话模式 hint 同步；`lib/advanced/qq-gate.js` 注释同步。
+- 配置：`advanced.socialV2.wake.recommendedProbability` 0 → 0.05；`recommendedHint` 同步改「普通消息 5% 概率随机触发」；备份 `config.json.bak-before-original-no-active-20270102`。
+- 保留：模型手动 `qq_set_wake_config(mode=active)` 仍生效（10 分钟兜底）。
+- 测试：`tests/test-qq-conversation-modes.mjs` 改为：直呼后普通消息不再醒；5% 概率 200 条抽样有中有不中；手动 active 仍生效并到期回潜水。`run-all` 60/60、eval 55/55、smoke OK。
+- 线上：settings POST 生效（reloadRequired=false）、`POST /api/modules/qq/reload` 后 qq ready/connected；用保存后的 config 模拟：@ 后普通消息不醒，1000 条普通消息命中 4.8%。
+- 后续：用户要做「自由回复模式 / 保守回复模式」双轨（见 PLAN-20270102-qq-reply-modes-split.md）。
