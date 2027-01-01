@@ -2647,7 +2647,7 @@ window.__ModuleLoader__.load({
       }
     }
 
-    const inject = ["slots", "locale", "connection", "remote", "remote.commands", "commandUi", "contextMenus"];
+    const inject = ["slots", "locale", "connection", "remote", "remote.commands", "commandUi", "contextMenus", "uiWorkspace"];
     function apply(ctx) {
       ctx.effect(
         () => ctx.slots.inject("settings.section", () => ctx.slots.register(
@@ -2682,7 +2682,13 @@ window.__ModuleLoader__.load({
                   });
                   const data = await res.json().catch(() => ({}));
                   if (!res.ok || !data?.ok) throw new Error(data?.error || `HTTP ${res.status}`);
-                  ctx.contextMenus.notify?.(`交接文档已生成：${data.path}`, true);
+                  const prompt = `先读交接文档：${data.path}\n按里面的状态和待办继续。`;
+                  try {
+                    ctx.uiWorkspace?.startSession?.(undefined, { prompt, whenDraftExists: "replace" });
+                    ctx.contextMenus.notify?.(`交接文档已生成，已打开新对话：${data.path}`, true);
+                  } catch (e2) {
+                    ctx.contextMenus.notify?.(`交接文档已生成，但打开新对话失败：${String(e2?.message || e2)}（文档：${data.path}）`, false);
+                  }
                 } catch (e) {
                   ctx.contextMenus.notify?.(`交接失败：${String(e?.message || e)}`, false);
                 }

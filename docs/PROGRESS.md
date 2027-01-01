@@ -1815,3 +1815,4 @@
 - Host API：`POST /dsh-surfcore-unified/api/session/handoff`（`{sessionId, displayTitle}`）→ 生成到 `桌面\surfcore-handoff\HANDOFF-<时间>-<标题>.md`，返回路径；不读/不输出凭据。
 - Client：`client.js` 注入 `contextMenus` 服务并注册 `target:'session'` 菜单项「交接对话」（order 550，位于「在应用中打开」之后、「归档会话」之前）；点击调 API 并用 `contextMenus.notify` 提示生成路径/失败原因。`package.json` 的 `dsh.client.inject` 声明 `@deepseek-ai/dsh-client-ui-context-menu`。
 - 验证：`node scripts/handoff.mjs --session session-37f9db06-...` 生成含最近对话的交接文档；Host API 实测 200 返回路径；DSH 页面 boot 图确认 client bundle 已含「交接对话」/contextMenus；已重载 `include:surfcore-unified` 插件；插件测试 54/54（新增 `test-handoff.mjs`，`test-client-load.mjs` 更新 inject 列表）。
+- 后续（17:12）：点击「交接对话」生成文档后，调用 `ctx.uiWorkspace.startSession(undefined, { prompt: '先读交接文档：<路径>…', whenDraftExists: 'replace' })` 自动切到新对话（草稿已填交接提示词，不自动提交）；`inject` 加 `uiWorkspace`，`dsh.client.inject` 加 `@deepseek-ai/dsh-client-ui-workspace`。

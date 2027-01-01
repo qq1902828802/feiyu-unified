@@ -23,7 +23,7 @@ globalThis.window = {
 await import('../client.js');
 assert.ok(loaded, 'client module did not register');
 assert.equal(typeof loaded.apply, 'function');
-assert.deepEqual(loaded.inject, ['slots', 'locale', 'connection', 'remote', 'remote.commands', 'commandUi', 'contextMenus']);
+assert.deepEqual(loaded.inject, ['slots', 'locale', 'connection', 'remote', 'remote.commands', 'commandUi', 'contextMenus', 'uiWorkspace']);
 assert.equal(typeof loaded.UnifiedSettings, 'function');
 assert.equal(loaded.TABS, undefined);
 console.log('client loader test OK');
