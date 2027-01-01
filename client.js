@@ -226,6 +226,7 @@ window.__ModuleLoader__.load({
       const [newCharacterPersona, setNewCharacterPersona] = useState("");
       const [notifyTestNotice, setNotifyTestNotice] = useState("");
       const [diagLogs, setDiagLogs] = useState([]);
+      const [diagLogMeta, setDiagLogMeta] = useState({ recentErrors: [], log: null });
       const [evalReport, setEvalReport] = useState(null);
       const [evalReportBusy, setEvalReportBusy] = useState(false);
       const [evalRunNotice, setEvalRunNotice] = useState("");
@@ -677,7 +678,10 @@ window.__ModuleLoader__.load({
         try {
           const res = await fetch(`${API}/diagnostics/logs?lines=200`, { cache: "no-store" });
           const body = await res.json().catch(() => ({}));
-          if (res.ok && body.ok) setDiagLogs(body.lines ?? []);
+          if (res.ok && body.ok) {
+            setDiagLogs(body.lines ?? []);
+            setDiagLogMeta({ recentErrors: body.recentErrors ?? [], log: body.log ?? null });
+          }
         } catch {}
       }, []);
 
@@ -1780,6 +1784,15 @@ window.__ModuleLoader__.load({
           h("div", { className: "scu-card" },
             h("h4", null, "最近日志"),
             h("div", { className: "scu-actions" }, h("button", { type: "button", className: "scu-btn", onClick: () => void loadDiagnosticsLogs() }, "刷新日志")),
+            h("div", { className: "scu-hint" },
+              diagLogMeta.log?.file
+                ? `日志文件：${diagLogMeta.log.file}（${Math.round((diagLogMeta.log.size || 0) / 1024)} KB，${diagLogMeta.log.maxFiles || 5} 份 × ${Math.round((diagLogMeta.log.maxFileBytes || 0) / 1024 / 1024)} MB 轮转）`
+                : "日志文件：未配置（仅内存 500 行）"),
+            diagLogMeta.recentErrors?.length
+              ? h("details", { className: "scu-hint", style: { marginTop: "8px" }, open: true },
+                  h("summary", null, `最近错误（${diagLogMeta.recentErrors.length}）`),
+                  h("pre", { className: "scu-code", style: { margin: "8px 0 0", whiteSpace: "pre-wrap", maxHeight: "180px", overflow: "auto" } }, diagLogMeta.recentErrors.join("\n")))
+              : h("div", { className: "scu-hint" }, "最近错误：无"),
             diagLogs.length ? h("pre", { className: "scu-code", style: { margin: 0, whiteSpace: "pre-wrap", maxHeight: "260px", overflow: "auto" } }, diagLogs.join("\n")) : h("div", { className: "scu-hint" }, "暂无日志")));
       }
 

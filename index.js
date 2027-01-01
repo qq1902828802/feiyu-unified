@@ -3,13 +3,14 @@ import { createBuiltinModules } from './lib/modules/index.js';
 import { loadConfig } from './lib/config.js';
 import { ensureDataDir, resolveDataDir } from './lib/paths.js';
 import { registerApi } from './lib/api.js';
-import { recordLog } from './lib/log-buffer.js';
+import { configureLogFile, recordLog } from './lib/log-buffer.js';
 
 export const name = 'surfcore-unified';
 export const inject = ['webServer', 'connection', 'sessionController', 'tools', 'workingDirectory', 'agentDefaultModel', 'credentials', 'llm', 'commands', 'workspaceController'];
 
 export function apply(ctx, config = {}) {
   const dataDir = ensureDataDir(resolveDataDir({ dataDir: config?.dataDir || '' }));
+  configureLogFile(dataDir);
   const cfg = loadConfig(dataDir);
   const log = (message) => { recordLog(message); console.log(`[surfcore-unified] ${message}`); };
   const core = createUnifiedCore({

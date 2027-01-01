@@ -1853,3 +1853,12 @@
   - GSV 中途挂掉不可见：voxd 的 `engines[].loaded` 只在启动时设置一次 → 新增 `probeGsv()`（GET `${gsv_url}/docs`，`gsv_url` 从 runtimeDir/config.toml 读取、回退 dataDir/voice/config.toml）；看门狗判定 `health && gsvReady()`，GSV 连续 3 次失败只 `startGsv()`（spawn gsv.bat，不重启 voxd）；status/overview 暴露 `watchdog` 与 `gsv {url, ok, error}`，state 以 gsvReady 为准；去掉会拖慢恢复的 90s 启动宽限期。
   - `probe()` 不再重置 restartAttempts/paused（只在看门狗确认健康时重置），避免 GSV 失败时无限重试不暂停。
 - 测试：`tests/test-modules.mjs`、`tests/test-volume.mjs` 的 fakeFetch 补 `/docs` 200；`tests/run-all.mjs` **55/55**、eval **55/55**、real-smoke **13/13**、在线体检 **36/36**。
+
+## P1-2 持久日志与可观测性（2027-01-01 22:45）
+- `lib/log-buffer.js`：`configureLogFile(dataDir)` 后每条日志同时写 `dataDir/logs/plugin-YYYYMMDD.log`（5MB × 5 份轮转：当前 + `.1`~`.4`，跨天自动换文件，单行化换行）；`getLogs` 合并内存 500 行 + 当日文件尾部（去重排序）；新增 `getRecentErrors(limit)`（error/failed/timeout/错误/失败/超时/不可用/连不上…）与 `getLogInfo()`（dir/file/size/maxFiles/rotated）；落盘失败静默不影响主流程。`index.js` 在 apply 时调用 `configureLogFile(dataDir)`。
+- 语音输出落盘（`lib/modules/voice.js`）：`startEngine` 的 `cmd /c run.bat` 改为把 stdout/stderr 写入 `runtime/voice-runtime/logs/voxd.out.log|voxd.err.log`；ASR 日志 `asr-server.out.log|err.log` 增加启动时 5MB 轮转；`startGsv` 不再把日志文件作为继承句柄传（避免与 gsv.bat 内部重定向冲突），改由 gsv.bat 自己重定向。
+- `packaging/overlays/voice/gsv.bat`（GBK 编码，数据目录 runtime 副本已同步）：GSV 的 stdout/stderr 追加写 `logs/gsv/api.out.log|api.err.log`，启动时 >5MB 轮转成 `.1`。
+- API/诊断页：`/api/diagnostics/logs` 返回 `{ lines, recentErrors, log }`；`/api/modules/check-all` 返回 `{ results, recentErrors, log }`；诊断页「最近日志」显示日志文件路径/大小/轮转规则 + 「最近错误」折叠块。
+- 测试：新增 `tests/test-log-buffer.mjs`（持久化/合并/最近错误/5MB×5 轮转/静态契约）；`tests/run-all.mjs` **56/56**。
+- 线上实测：`logs/plugin-20270101.log` 正常写入；voxd.out/err 落盘（voxd echo + uvicorn 日志）；杀 GSV 后看门狗 114s 拉起且 `logs/gsv/api.out.log`（23KB）/`api.err.log`（2KB）有 Uvicorn/加载原文；诊断接口 `recentErrors` 能列出 `[voice] GSV 引擎不可用，自动拉起 gsv（第 1/3 次）` 等记录；体检 36/36。
+- 踩坑记录：① Windows 批处理是 GBK/ANSI 编码，改写 `gsv.bat` 必须保持 GBK（UTF-8 会让中文 echo 行被 cmd 拆成命令）；② Node `spawn(..., { detached: true })` 在 Windows 是 DETACHED_PROCESS，会导致批处理里的 `>>` 重定向丢输出（必须 `detached: false` + `stdio: 'ignore'`）。
