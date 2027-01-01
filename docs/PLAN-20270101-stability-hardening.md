@@ -47,7 +47,7 @@
 - **P0-2 构建改为确定性清单**：`build-portable-package.mjs` 的 plugin 文件集合改为从 `git ls-files`（或 `package.json files` + 显式清单）生成，不再手写目录白名单；默认要求工作树干净（`--allow-dirty` 才放行）；构建前打印将纳入的文件数。
   - 验收：主包 `plugin/` 内文件与清单一致；`src/` 不再漏。
 - **P0-3 产物级脱敏检查**：build 完成后自动解压主包到临时目录，跑 `verify-package.mjs` + 扫描全包文本/文件名/`state.db` 全表敏感串（复用现有 `forbiddenRe`），命中即中止；`--skip-sanitize-check` 时也保留 state.db 清空逻辑。
-  - 验收：主包 `主包数据模板/state.db` 6 张表 0 行、敏感串 0 命中；产物内无 `MSIK`/真实 QQ/群号/昵称。
+- 验收：主包 `主包数据模板/state.db` 6 张表 0 行、敏感串 0 命中；产物内无本机用户名/真实 QQ/群号/昵称。
 - **P0-4 路径单一来源**：新增 `lib/paths-config.js`（或放 `lib/paths.js`）提供 `voiceRuntimeDir(core)` 等解析函数；`real-smoke`、`api.js`、`voice.js` 统一调用；新增 `tests/test-config-paths.mjs` 断言 `runtime/voice-local` 只作为回退默认值出现在解析函数里。
   - 验收：把 `voice.runtimeDir` 改成绝对路径/相对路径/空，三处解析结果一致。
 - **P0-5 一条命令发布自检 `scripts/release-check.mjs`**：串起 build（可跳过测试）→ 解压验包 → 脱敏扫描 → manifest sha256 校验 → 打印 checklist；发布后核验（assets/tag/README）也收进同一脚本或 `publish-release.mjs --verify`。

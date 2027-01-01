@@ -1829,3 +1829,12 @@
 - 发布前修复隐私泄漏：主包 `state.db` 模板之前只删记忆镜像/会话映射，仍会把本机真实聊天（644 条 messages、581 条 outbox、712 条 events）和含 QQ 号的 kv 带进公开主包；现改为清空 `messages/outbox/events/conversations/kv/usage_daily` 只留空表结构，并在打包时扫描模板 state.db 敏感串（0 命中才通过）。`docs/RELEASE.md` 同步说明。
 - 打包：`SurfCore-main-v0.1.1.zip` 820.7MB（manifest 4613 文件）、`SurfCore-baimi-data-pack.zip` 12.4MB（184 文件，AES-256）、`SurfCore-docs-v0.1.1.zip` 16.3KB；脱敏检查通过、插件测试 53/53。
 - 发布完成：https://github.com/qq1902828802/feiyu-unified/releases/tag/v0.1.1 （tag `v0.1.1` → `1ed8730`，3 个附件已上传，sha256 与本地 `release-manifest.json` 一致；README 已更新 v0.1.1 链接）。
+
+## 稳定性改进 P0 + 语音看门狗（2027-01-01 22:00）
+按 `docs/PLAN-20270101-stability-hardening.md` 落地（用户确认：提交 identity-guard、打包默认要求干净树、看门狗 90s/退避 1min/最多 3 次、停语音不关 GSV）：
+- **P0-1 引用完整性**：新增 `tests/test-imports.mjs`（扫描全仓库相对 import/export/require，含 `vendor/`、`src/`、`scripts/`、`tests/`、`eval/`，当前 307 文件 562 引用全解析；并校验 package.json `files` 存在且含 `src`）。顺带修 `vendor/bili-tools/commands/notify.mjs` 的坏 import（`../../lib/paths.js` 不存在 → 改为旧 QQ 桥接路径本地常量，notify 可正常加载）。
+- **P0-2/3 打包加固**：`scripts/build-portable-package.mjs` 默认要求工作树干净（`--allow-dirty` 放行）；脱敏扫描加未跟踪文件；插件文件集合改从 `package.json files` 派生（+tests/eval/scripts/package.json，自动含 `src`）；打包前扫描整个 stage 文本敏感串 + `verify-package` 校验 manifest；state.db 模板继续清空。
+- **P0-4 路径统一**：`lib/paths.js` 新增 `voiceRuntimeDir(dataDir, config)`；`lib/modules/voice.js`、`lib/api.js` migration check、`scripts/real-smoke.mjs` 统一调用；新增 `tests/test-config-paths.mjs`。
+- **P0-5 发布自检**：新增 `scripts/release-check.mjs`（打包或 `--verify-only`）：manifest 版本/tag/commit、附件大小+sha256、主包条目（含 `plugin/src/identity-guard.js`）、`plugin/package.json` 版本、模板 state.db 空库+敏感串、文档包 3 文件。
+- **P1-1 语音看门狗**：`lib/modules/voice.js` 连续 3 次（约 90s）探测失败自动重启 voxd（退避 1 分钟、连续 3 次后暂停并在 status.error 报错；status 增加 `watchdog` 信息）；`startEngine` 在 `run.bat` 提前退出时重试一次（修重载竞态）；`stopEngine` 只杀本插件启动的 voxd 进程树，不再调 `stop.bat` 杀外部 GSV（用户确认：GSV 保留）。
+- **测试**：`tests/run-all.mjs` **55/55**；import 检查 307 文件/562 引用 OK；config paths OK。

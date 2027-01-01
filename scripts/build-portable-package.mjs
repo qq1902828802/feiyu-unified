@@ -22,6 +22,7 @@
  *   --skip-data-pack      不生成数据包
  *   --skip-tests          跳过插件测试
  *   --skip-sanitize-check 跳过脱敏检查（不推荐）
+ *   --allow-dirty         允许工作树有未提交改动（默认拒绝，防止未测改动混进发布包）
  */
 import fs from 'node:fs';
 import os from 'node:os';
@@ -33,6 +34,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { DatabaseSync } from 'node:sqlite';
 import { normalizeConfig } from '../lib/config.js';
 import { exportDataPackZip } from '../lib/advanced/data-pack.js';
+import { FORBIDDEN_RE } from './lib/forbidden-rules.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 function opt(name, def = '') {
@@ -44,12 +46,23 @@ const log = (msg) => console.log(`[build] ${msg}`);
 
 const packaging = path.join(repoRoot, 'packaging');
 const now = Date.now();
-const forbiddenRe = /846269710|1244632527|985692982|3388185911|MSIK|846269710@qq\.com|偷吃你家白米饭|灭哒哒哒|白米的 QQ 号|向作者获取/;
 const out = path.resolve(opt('--out', path.join(repoRoot, 'dist', 'release')));
 const dataDir = path.resolve(opt('--data', path.join(process.env.USERPROFILE || process.env.HOME || '', '.dsh', 'surfcore-unified')));
 const singRuntime = path.resolve(opt('--sing-runtime', 'D:/sing-runtime'));
 const qqSing = path.resolve(opt('--qq-sing', path.join(repoRoot, '..', 'qq-ai-sing')));
 const dataPassword = opt('--data-password', process.env.SURFCORE_DATA_PASSWORD || '');
+
+// ---- 干净工作树检查（默认拒绝未提交改动，--allow-dirty 放行）----
+{
+  let dirty = [];
+  try {
+    dirty = execFileSync('git', ['status', '--porcelain'], { cwd: repoRoot, encoding: 'utf8' }).split(/\r?\n/).filter(Boolean);
+  } catch { /* 非 git 目录不拦 */ }
+  if (dirty.length && !flag('--allow-dirty')) {
+    throw new Error(`工作树有未提交改动，拒绝打包（先提交，或加 --allow-dirty 临时放行）：\n  ${dirty.slice(0, 20).join('\n  ')}${dirty.length > 20 ? `\n  …共 ${dirty.length} 项` : ''}`);
+  }
+  if (dirty.length) log(`WARN: 工作树有 ${dirty.length} 项未提交改动（--allow-dirty），它们会进入发布包`);
+}
 
 // ---- 版本号（默认 package.json；--version 指定时同步写回 package.json）----
 const pkgFile = path.join(repoRoot, 'package.json');
@@ -60,19 +73,21 @@ if (VERSION !== pkg.version) {
   pkg.version = VERSION;
   fs.writeFileSync(pkgFile, `${JSON.stringify(pkg, null, 2)}\n`, 'utf8');
   log(`package.json version -> ${VERSION}`);
+  log('WARN: package.json 已被修改；manifest.commit 记录的是当前 HEAD（不含这次改动），发布前请先提交版本号');
 }
 
 // ---- 脱敏检查 ----
 if (!flag('--skip-sanitize-check')) {
-  const tracked = execFileSync('git', ['ls-files', '-z'], { cwd: repoRoot, maxBuffer: 64 * 1024 * 1024 }).toString('utf8').split('\0').filter(Boolean);
+  const list = (args) => { try { return execFileSync('git', args, { cwd: repoRoot, maxBuffer: 64 * 1024 * 1024 }).toString('utf8').split('\0').filter(Boolean); } catch { return []; } };
+  const tracked = [...new Set([...list(['ls-files', '-z']), ...list(['ls-files', '-z', '--others', '--exclude-standard'])])];
   const hits = [];
   for (const rel of tracked) {
-    if (rel === 'scripts/build-portable-package.mjs') continue; // 检查器自身含规则字面量
+    if (rel === 'scripts/build-portable-package.mjs' || rel === 'scripts/lib/forbidden-rules.mjs') continue; // 检查器/规则文件自身含规则字面量
     let buf;
     try { buf = fs.readFileSync(path.join(repoRoot, rel)); } catch { continue; }
     if (buf.includes(0)) continue;
     const text = buf.toString('utf8');
-    if (forbiddenRe.test(text)) hits.push(rel);
+    if (FORBIDDEN_RE.test(text)) hits.push(rel);
   }
   if (hits.length) throw new Error(`脱敏检查失败，以下文件含敏感内容：\n  ${hits.join('\n  ')}`);
   log('脱敏检查通过');
@@ -188,11 +203,13 @@ try {
       return true;
     };
     fs.mkdirSync(dst, { recursive: true });
-    for (const name of ['index.js', 'client.js', 'qq-tool-restrict.js', 'package.json', 'cordis.patch.yml', 'icon.svg', 'README.md']) {
-      copyFile(path.join(repoRoot, name), path.join(dst, name));
-    }
-    for (const name of ['lib', 'vendor', 'locale', 'docs', 'tests', 'eval', 'scripts']) {
-      copyDir(path.join(repoRoot, name), path.join(dst, name), skip);
+    // 文件集合从 package.json 的 files 清单派生（+ 测试/评测/脚本），不再手写目录白名单，避免漏目录
+    const pluginEntries = new Set([...(Array.isArray(pkg.files) ? pkg.files : []), 'package.json', 'tests', 'eval', 'scripts']);
+    for (const name of pluginEntries) {
+      const srcPath = path.join(repoRoot, name);
+      if (!fs.existsSync(srcPath)) { log(`WARN: 插件文件条目不存在：${name}`); continue; }
+      if (fs.statSync(srcPath).isDirectory()) copyDir(srcPath, path.join(dst, name), skip);
+      else copyFile(srcPath, path.join(dst, name));
     }
     // 确保插件 package.json 版本与本次发布一致
     const pluginPkgFile = path.join(dst, 'package.json');
@@ -249,7 +266,7 @@ try {
             .map((c) => c.name);
           if (!cols.length) continue;
           for (const row of db.prepare(`SELECT ${cols.map((c) => `"${c}"`).join(',')} FROM "${t}"`).all()) {
-            for (const c of cols) if (forbiddenRe.test(String(row[c] ?? ''))) hits += 1;
+            for (const c of cols) if (FORBIDDEN_RE.test(String(row[c] ?? ''))) hits += 1;
           }
         }
         if (hits) throw new Error(`主包 state.db 脱敏检查失败：还有 ${hits} 处敏感内容`);
@@ -319,6 +336,22 @@ try {
 
   // 6) 主包 manifest.json
   {
+    // 产物级脱敏扫描：解压前的 stage 里所有文本文件（含 state.db 之外的文件）都不能含敏感串
+    {
+      const binaryExt = /\.(pth|ckpt|onnx|wav|mp3|flac|ogg|zip|gz|rar|7z|exe|dll|so|pyd|png|jpg|jpeg|webp|gif|ico|bin|pt|safetensors|npy|npz|ttf|otf|woff2?)$/i;
+      const hits = [];
+      for (const f of listFiles(stage)) {
+        if (f.rel === 'manifest.json') continue;
+        const st = fs.statSync(f.full);
+        if (st.size > 8 * 1024 * 1024) continue;
+        if (binaryExt.test(f.rel)) continue;
+        let buf; try { buf = fs.readFileSync(f.full); } catch { continue; }
+        if (buf.includes(0)) continue;
+        if (FORBIDDEN_RE.test(buf.toString('utf8'))) hits.push(f.rel);
+      }
+      if (hits.length) throw new Error(`主包产物脱敏检查失败，以下文件含敏感内容：\n  ${hits.slice(0, 20).join('\n  ')}`);
+      log('主包产物脱敏扫描通过（文本文件 0 命中）');
+    }
     const files = listFiles(stage).filter((f) => f.rel !== 'manifest.json').sort((a, b) => a.rel.localeCompare(b.rel));
     const manifest = { format: 'surfcore-main-pack', version: VERSION, createdAt: new Date(now).toISOString(), files: [] };
     let total = 0;
@@ -330,6 +363,10 @@ try {
     manifest.counts = { files: files.length, bytes: total };
     fs.writeFileSync(path.join(stage, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
     log(`主包 manifest: ${files.length} files, total ${(total / 1024 / 1024).toFixed(1)} MB`);
+    // 打包前先用 verify-package 校验 manifest（文件齐全 + 大小/sha256 一致）
+    const v = spawnSync(process.execPath, [path.join(repoRoot, 'scripts', 'verify-package.mjs'), stage], { encoding: 'utf8' });
+    if (v.status !== 0) throw new Error(`主包 manifest 校验失败：${String(v.stdout || v.stderr || '').slice(0, 500)}`);
+    log('主包 manifest 校验通过');
   }
 
   // 7) 主包 zip

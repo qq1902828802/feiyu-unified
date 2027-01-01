@@ -21,7 +21,11 @@ import os from 'node:os'
 import path from 'node:path'
 import { config } from '../lib/config.mjs'
 import { buildDesktopToastScript } from '../lib/desktop-toast.mjs'
-import { QQ_CONFIG, QQ_STATE_DIR } from '../../lib/paths.js'
+
+// 旧 QQ 桥接路径（统一插件已不用本机桥接；保留环境变量/旧路径兼容，取不到就不发 QQ 通知）
+const LEGACY_SURFCORE_DIR = path.join(process.env.DSH_HOME || path.join(os.homedir(), '.dsh'), 'surfcore')
+const QQ_CONFIG = process.env.SURFCORE_QQ_CONFIG || path.join(LEGACY_SURFCORE_DIR, 'config.json')
+const QQ_STATE_DIR = path.join(LEGACY_SURFCORE_DIR, 'state')
 
 const argv = process.argv.slice(2)
 const DRY = argv.includes('--dry')

@@ -22,14 +22,15 @@ Release 附件名固定：
 ## 二、打包前准备
 
 1. 代码已改完、脱敏检查通过（脚本会自动检查 QQ 号/群号/本机用户名/密码提示等敏感内容，具体规则见 `scripts/build-portable-package.mjs`，发现即中止）。
-2. 版本号：`--version x.y.z`（默认读 `package.json` 的 version；指定后会同步写回 `package.json`）。
-3. 数据包密码：环境变量 `SURFCORE_DATA_PASSWORD` 或 `--data-password`（不要写进仓库/文档）。
-4. 本机路径（按需覆盖）：
+2. **工作树干净**：默认要求 `git status` 干净（未提交改动会被拒绝打包，防止没测过的改动混进发布包）；确实要临时打包时加 `--allow-dirty`。
+3. 版本号：先改 `package.json` 的 version 并提交，再 `--version x.y.z`（与 package.json 一致）；版本号不一致时脚本会写回 `package.json` 并警告（manifest.commit 记录的是当时 HEAD，不含这次改动）。
+4. 数据包密码：环境变量 `SURFCORE_DATA_PASSWORD` 或 `--data-password`（不要写进仓库/文档）。
+5. 本机路径（按需覆盖）：
    - `--data`：数据目录（默认 `%USERPROFILE%\.dsh\surfcore-unified`）
    - `--sing-runtime`：唱歌运行时（默认 `D:/sing-runtime`）
    - `--qq-sing`：qq-ai-sing 仓库（默认 `<仓库>/../qq-ai-sing`）
-5. 测试：默认先跑 `node tests/run-all.mjs`（当前 53/53）；`--skip-tests` 可跳过。
-6. 确认数据包/权重等本机素材存在：
+6. 测试：默认先跑 `node tests/run-all.mjs`（当前 55/55，含 import 完整性与路径契约检查）；`--skip-tests` 可跳过。
+7. 确认数据包/权重等本机素材存在：
    - `D:\sing-runtime\RVC\assets\weights\klee_full.pth`
    - `D:\sing-runtime\RVC\logs\klee_full\added_IVF6549_Flat_nprobe_1_klee_full_v2.index`
    - `<数据目录>\runtime\voice-runtime\models\unified-voice-v3\{unified-voice-v3-e10.ckpt, unified-voice-v3_e8_s520.pth}`
@@ -49,6 +50,8 @@ node scripts/build-portable-package.mjs `
 ```
 
 输出目录会生成上表 4 个文件；控制台会打印附件大小和下一步上传命令。
+
+**发布自检（推荐）**：`node scripts/release-check.mjs --out "D:\下载\_release" --version 0.1.1 ...`（参数同 build）会打包并自动校验：manifest 的版本/tag/commit、附件大小与 sha256、主包条目齐全（含 `plugin/src/identity-guard.js`）、主包 `plugin/package.json` 版本、模板 `state.db` 为空库且敏感串 0 命中、文档包 3 个文件。也可以 `--verify-only` 只校验已有产物。
 
 可选参数：
 - `--skip-data-pack`：不生成数据包（数据没变/不需要时）
@@ -87,7 +90,8 @@ node scripts/publish-release.mjs --dir "D:\下载\_release" --version 0.1.1
 
 - **脱敏**：不要往仓库里写真实 QQ 号、群号、密码、本机路径；文档里不要出现密码提示。
 - **数据包密码**：只从环境变量/参数传入，不写进脚本、README、Release 说明。
-- **主包 `state.db`**：模板来自 `--data` 指向的数据目录，但打包时会清空 `messages` / `outbox` / `events` / `conversations` / `kv` / `usage_daily` 只留空表结构，并扫描模板里的敏感串（QQ 号/本机用户名/昵称等），命中即中止；本机聊天记录不会进公开主包。
+- **主包 `state.db`**：模板来自 `--data` 指向的数据目录，但打包时会清空 `messages` / `outbox` / `events` / `conversations` / `kv` / `usage_daily` 只留空表结构，并扫描整个主包产物（文本文件 + state.db）里的敏感串（QQ 号/本机用户名/昵称等），命中即中止；本机聊天记录不会进公开主包。
+- **插件文件清单**：主包 `plugin/` 的文件集合从 `package.json` 的 `files` 清单派生（+ `tests`/`eval`/`scripts`），不再手写目录白名单，避免漏 `src` 这类目录。
 - **版本号**：`package.json`、tag、主包文件名、docs 文件名保持一致（脚本会自动同步 package.json 与主包内 plugin/package.json）。
 - **主包 zip 文件名**：固定 `SurfCore-main-v<版本>.zip`；数据包固定 `SurfCore-baimi-data-pack.zip`；docs 固定 `SurfCore-docs-v<版本>.zip`。
 - **安装脚本**：`packaging/` 下的 `安装.ps1` 支持两种方式：① 主包 zip 与安装脚本同目录（脚本解压）；② 已解压主包目录里直接运行 `安装.bat`（脚本检测当前目录）。改脚本后记得同步中文副本（`安装.ps1` / `导入数据整包.ps1` / `卸载.ps1`，UTF-8 BOM）。

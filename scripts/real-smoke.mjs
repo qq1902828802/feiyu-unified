@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { voiceRuntimeDir } from '../lib/paths.js';
 
 const args = process.argv.slice(2);
 const arg = (name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : ''; };
@@ -57,8 +58,7 @@ try {
 } catch (error) { check('TTS 服务在线', false, String(error?.message ?? error)); }
 
 try {
-  const runtimeRel = String(cfg?.voice?.runtimeDir || '').trim() || 'runtime/voice-local';
-  const rt = path.isAbsolute(runtimeRel) ? runtimeRel : path.resolve(dataDir, runtimeRel);
+  const rt = voiceRuntimeDir(dataDir, cfg || {});
   const venvs = ['.venv-gsv', '.venv'];
   const missing = [];
   for (const name of venvs) {
