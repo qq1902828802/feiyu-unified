@@ -35,7 +35,6 @@
   - `SurfCore-main-v0.1.0.zip`（主包，约 821 MB）
   - `SurfCore-baimi-data-pack.zip`（白米数据整包，约 15 MB，AES-256 加密）
   - `SurfCore-docs-v0.1.0.zip`（使用说明 / 插件介绍 / 内容清单，约 16 KB）
-  - `SurfCore-installers-v0.1.0.zip`（安装 / 导入 / 卸载脚本，约 30 KB）
 - 注意：仓库已公开；数据整包为加密文件，含个人角色/记忆/日记等，请勿二次分发或公开密码。
 
 ### 安装包内容
@@ -43,15 +42,15 @@
 安装包分两部分（放在 Release 附件里，不在 git 仓库内）：
 
 - **主包**：`SurfCore-main-v0.1.0.zip`
-  （插件 + 默认数据模板 + 当前音色权重 + qq-ai-sing + 配方）
+  （插件 + 默认数据模板 + 当前音色权重 + qq-ai-sing + 配方 + 安装/导入/卸载脚本 + 三份文档）
 - **数据整包**（可选）：`SurfCore-baimi-data-pack.zip`（大肥鱼白米数据包）
   （AES-256 加密，导入时输入密码）
 
 ### 一键安装
 
-下载 Release 附件后，把主包、数据包、安装脚本 zip 放在同一目录，解压 `SurfCore-installers-v0.1.0.zip`：
+下载 Release 附件后，把主包 zip 解压到任意目录（建议 `%USERPROFILE%\.dsh\surfcore-unified-app`），数据包 zip 放同目录：
 
-1. 右键 `安装.bat` → 以管理员身份运行（自动找同目录的 `SurfCore-main-v0.1.0.zip`，解压主包、探测 DSH profile、安装插件、写入默认数据/权重/qq-ai-sing、检测第三方软件路径、自检）
+1. 右键解压目录里的 `安装.bat` → 以管理员身份运行（检测到当前目录就是解压后的主包，直接安装：探测 DSH profile、装插件、写入默认数据/权重/qq-ai-sing、检测第三方软件路径、自检）
 2. 重启 DSH
 3. 如需白米的人设/记忆/日记/B站记忆：运行 `导入数据整包.bat`（会要求输入密码，自动找同目录的 `SurfCore-baimi-data-pack.zip`），或在 设置 → 角色 → 导入数据整包
 4. 打开 SurfCore 设置页：配置模型（7 个目标）、QQ（SnowLuma 地址/token/白名单/主人 QQ）、语音/唱歌运行时等
@@ -65,10 +64,10 @@
 
 新电脑装好 DSH 并配置好模型连接后，把本仓库网址 + 数据整包密码交给 AI，让它按下面步骤做即可：
 
-1. 从 Release 下载 `SurfCore-main-v0.1.0.zip`、`SurfCore-baimi-data-pack.zip` 和 `SurfCore-installers-v0.1.0.zip`，解压 installers zip；
-2. 用 `安装.ps1`（或仓库 `packaging/安装.ps1`）安装主包：
-   `安装.ps1 -MainPack <主包zip> -ProfileDir <DSH profile> -DataDir <数据目录> -Yes`；
-3. 用 `packaging/导入数据整包.ps1` 导入数据整包（需要密码）：
+1. 从 Release 下载 `SurfCore-main-v0.1.0.zip` 和 `SurfCore-baimi-data-pack.zip`，解压主包到程序目录（如 `%USERPROFILE%\.dsh\surfcore-unified-app`），数据包 zip 放同目录；
+2. 在解压目录运行 `安装.ps1`（或 `安装.bat`）安装主包：
+   `安装.ps1 -ProfileDir <DSH profile> -DataDir <数据目录> -Yes`；
+3. 在同一目录运行 `导入数据整包.ps1` 导入数据整包（需要密码）：
    `导入数据整包.ps1 -DataPack <数据包zip> -DataDir <数据目录> -AppDir <程序目录> -Password <密码> -Yes`，
    导入后当前角色切到白米，默认角色大肥鱼保留；
 4. 按 `使用说明.txt` 配置模型（7 个目标）、QQ（SnowLuma 地址/token/白名单/主人 QQ）、B站、豆包、语音/唱歌运行时。

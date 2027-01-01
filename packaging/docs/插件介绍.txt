@@ -18,14 +18,17 @@ SurfCore 一体版是一个随 DeepSeek Harness（DSH）启停的插件包（bun
 作者：Kaaami
 适配环境：Windows x64，DSH Desktop 0.3.0-rc.2（其他版本安装时会提示风险）
 
-Release 附件（下载后放同一目录）：
-- SurfCore-main-v0.1.0.zip            主包
+Release 附件：
+- SurfCore-main-v0.1.0.zip            主包（内含：plugin\、主包数据模板\、weights\、qq-ai-sing\、overlays\、docs\recipes\、
+                                      安装.bat / 安装.ps1、导入数据整包.bat / 导入数据整包.ps1、卸载.bat / 卸载.ps1、
+                                      插件介绍.txt / 使用说明.txt / 内容清单.txt）
 - SurfCore-baimi-data-pack.zip        数据整包（AES-256 加密）
-- SurfCore-docs-v0.1.0.zip            文档：插件介绍.txt / 使用说明.txt / 内容清单.txt
-- SurfCore-installers-v0.1.0.zip      安装/导入/卸载脚本：
-  * 安装.bat / 安装.ps1               安装主包（自带解压流程；自动检测 SnowLuma/豆包/语音/唱歌/Python/Ollama/ffmpeg 路径，找不到会询问）
-  * 导入数据整包.bat / 导入数据整包.ps1 导入白米数据整包（自带解压/合并流程）
-  * 卸载.bat / 卸载.ps1               卸载插件
+- SurfCore-docs-v0.1.0.zip            文档（插件介绍.txt / 使用说明.txt / 内容清单.txt）
+
+安装脚本（在主包 zip 解压目录里）：
+- 安装.bat / 安装.ps1               安装主包（自动检测 SnowLuma/豆包/语音/唱歌/Python/Ollama/ffmpeg 路径，找不到会询问）
+- 导入数据整包.bat / 导入数据整包.ps1 导入白米数据整包（自带解压/合并流程）
+- 卸载.bat / 卸载.ps1               卸载插件
 
 主包（安装程序自动解压到 %USERPROFILE%\.dsh\surfcore-unified-app）：
 插件本体 + 当前音色权重 + 默认角色模板（大肥鱼，空记忆）+ 梗百科词库 + 唱歌试听 + 清理过的 state.db

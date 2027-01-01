@@ -4,13 +4,17 @@ SurfCore 一体版 — 内容清单
 一、Release 附件结构
 --------------------
 surf core一体版（Release v0.1.0）：
-├─ SurfCore-main-v0.1.0.zip          主包（安装程序解压到 %USERPROFILE%\.dsh\surfcore-unified-app）
+├─ SurfCore-main-v0.1.0.zip          主包（内含安装/导入/卸载脚本、文档、插件、权重、模板、qq-ai-sing）
 ├─ SurfCore-baimi-data-pack.zip      白米数据整包（可选导入；AES-256 加密）
-├─ SurfCore-docs-v0.1.0.zip          文档：插件介绍.txt / 使用说明.txt / 内容清单.txt
-└─ SurfCore-installers-v0.1.0.zip    安装/导入/卸载脚本：
-   ├─ 安装.bat / 安装.ps1
-   ├─ 导入数据整包.bat / 导入数据整包.ps1
-   └─ 卸载.bat / 卸载.ps1
+└─ SurfCore-docs-v0.1.0.zip          文档：插件介绍.txt / 使用说明.txt / 内容清单.txt
+
+主包 zip 解压后：
+├─ 安装.bat / 安装.ps1               安装主包（解压/校验主包、探测 profile、装 bundle、放数据、改路径、检测第三方软件路径、自检）
+├─ 导入数据整包.bat / 导入数据整包.ps1 导入白米数据整包（解密/解压；无 node 时 WinRAR/7-Zip/tar + PowerShell 备用）
+├─ 卸载.bat / 卸载.ps1               卸载插件（移除依赖/bundles 条目/目录联接/程序目录，保留数据目录）
+├─ 插件介绍.txt / 使用说明.txt / 内容清单.txt
+├─ plugin\ / 主包数据模板\ / weights\ / qq-ai-sing\ / overlays\ / docs\recipes\
+└─ 默认角色（大肥鱼）-预览.txt / manifest.json
 
 安装脚本说明：
 - 安装.ps1：解压/校验主包、探测 profile、装 bundle、放数据、改路径、检测第三方软件路径、自检
@@ -60,7 +64,6 @@ Release 附件：
 - SurfCore-main-v0.1.0.zip：约 821 MB（zip 压缩后；解压约 1239 MB）
 - SurfCore-baimi-data-pack.zip：约 15 MB（加密 zip，解压约 37 MB）
 - SurfCore-docs-v0.1.0.zip：约 16 KB
-- SurfCore-installers-v0.1.0.zip：约 30 KB
 - 主包解压后约 1239 MB：
   * 插件代码 + vendor：约 113 MB（其中 vendor 约 109 MB）
   * 默认数据模板：约 57 MB（knowledge 16.3 + sing-previews 39.6 + state.db 0.8 + 角色/配置）

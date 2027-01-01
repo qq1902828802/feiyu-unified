@@ -158,6 +158,12 @@ try {
   {
     copyDir(path.join(packaging, 'overlays'), path.join(stage, 'overlays'));
     copyDir(path.join(packaging, 'recipes'), path.join(stage, 'docs', 'recipes'));
+    for (const name of ['安装.bat', '安装.ps1', '导入数据整包.bat', '导入数据整包.ps1', '卸载.bat', '卸载.ps1']) {
+      copyFile(path.join(packaging, name), path.join(stage, name));
+    }
+    for (const name of ['插件介绍.txt', '使用说明.txt', '内容清单.txt']) {
+      copyFile(path.join(packaging, 'docs', name), path.join(stage, name));
+    }
     const d = path.join(packaging, 'default-character');
     const parts = [
       'SurfCore 一体版 — 主包默认角色模板「大肥鱼」人设卡预览',

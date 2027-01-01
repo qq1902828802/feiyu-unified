@@ -247,6 +247,7 @@ Write-Host "  SurfCore 一体版 安装程序 v$PkgVersion" -ForegroundColor Cya
 Write-Host '============================================================' -ForegroundColor Cyan
 
 Info '定位主包压缩包'
+$ExtractedMain = ''
 if (-not $MainPack) {
   foreach ($pattern in @('SurfCore-main*.zip', '*主包*.zip')) {
     $found = @(Get-ChildItem -LiteralPath $PkgRoot -Filter $pattern -File | Sort-Object Name -Descending)
@@ -254,10 +255,17 @@ if (-not $MainPack) {
   }
 }
 if (-not $MainPack -or -not (Test-Path -LiteralPath $MainPack)) {
-  Write-Host "未找到主包压缩包（SurfCore-main*.zip / *主包*.zip）。请把主包 zip 和 安装.bat 放在同一目录，或用 -MainPack 指定。" -ForegroundColor Red
-  exit 1
+  $looksExtracted = (Test-Path -LiteralPath (Join-Path $PkgRoot 'plugin\index.js')) -and (Test-Path -LiteralPath (Join-Path $PkgRoot 'manifest.json')) -and (Test-Path -LiteralPath (Join-Path $PkgRoot '主包数据模板'))
+  if ($looksExtracted) {
+    $ExtractedMain = $PkgRoot
+    Ok "检测到已解压的主包目录：$ExtractedMain"
+  } else {
+    Write-Host "未找到主包压缩包（SurfCore-main*.zip / *主包*.zip），当前目录也不是解压后的主包。请把主包 zip 和 安装.bat 放在同一目录，或解压主包后运行里面的 安装.bat，或用 -MainPack 指定。" -ForegroundColor Red
+    exit 1
+  }
+} else {
+  Ok "主包 = $MainPack"
 }
-Ok "主包 = $MainPack"
 
 Info '定位 DSH profile'
 $profDir = Find-ProfileDir
@@ -289,17 +297,24 @@ Ok "数据目录 = $dataDir"
 Ok "程序目录 = $AppDir"
 
 $ts = Get-Date -Format 'yyyyMMddHHmmss'
-Info '解压主包'
-$extractTmp = Join-Path $dshHome (".surfcore-extract-$ts")
-if (Test-Path -LiteralPath $extractTmp) { Remove-Item -LiteralPath $extractTmp -Recurse -Force }
-New-Item -ItemType Directory -Force -Path $extractTmp | Out-Null
-if (-not (Extract-MainPack $MainPack $extractTmp)) { Write-Host "主包解压失败：$MainPack" -ForegroundColor Red; exit 1 }
+if ($ExtractedMain) {
+  Info '使用已解压的主包目录'
+  $AppDir = $ExtractedMain
+  $extractTmp = $ExtractedMain
+  Ok "程序目录 = $AppDir"
+} else {
+  Info '解压主包'
+  $extractTmp = Join-Path $dshHome (".surfcore-extract-$ts")
+  if (Test-Path -LiteralPath $extractTmp) { Remove-Item -LiteralPath $extractTmp -Recurse -Force }
+  New-Item -ItemType Directory -Force -Path $extractTmp | Out-Null
+  if (-not (Extract-MainPack $MainPack $extractTmp)) { Write-Host "主包解压失败：$MainPack" -ForegroundColor Red; exit 1 }
+}
 $missing = @()
 foreach ($n in @('plugin', '主包数据模板', 'weights', 'qq-ai-sing', 'manifest.json')) {
   if (-not (Test-Path -LiteralPath (Join-Path $extractTmp $n))) { $missing += $n }
 }
 if ($missing.Count -gt 0) { Write-Host "主包内容不完整，缺少：$($missing -join ', ')" -ForegroundColor Red; Remove-Item -LiteralPath $extractTmp -Recurse -Force; exit 1 }
-Ok '主包已解压'
+Ok '主包内容检查通过'
 if ($node) {
   try {
     $vout = & $node (Join-Path $extractTmp 'plugin\scripts\verify-package.mjs') $extractTmp 2>&1 | Out-String
@@ -308,13 +323,15 @@ if ($node) {
     else { Fail "主包校验失败：$($vout.Trim())"; Remove-Item -LiteralPath $extractTmp -Recurse -Force; exit 1 }
   } catch { Warn "主包校验跳过：$($_.Exception.Message)" }
 }
-if (Test-Path -LiteralPath $AppDir) {
+if (-not $ExtractedMain -and (Test-Path -LiteralPath $AppDir)) {
   $bak = "$AppDir.bak-$ts"
   Move-Item -LiteralPath $AppDir -Destination $bak -Force
   Warn "旧程序目录已移到 $bak"
 }
-New-Item -ItemType Directory -Force -Path (Split-Path -Parent $AppDir) | Out-Null
-Move-Item -LiteralPath $extractTmp -Destination $AppDir -Force
+if (-not $ExtractedMain) {
+  New-Item -ItemType Directory -Force -Path (Split-Path -Parent $AppDir) | Out-Null
+  Move-Item -LiteralPath $extractTmp -Destination $AppDir -Force
+}
 $PluginSrc = Join-Path $AppDir 'plugin'
 $TemplateSrc = Join-Path $AppDir '主包数据模板'
 $WeightsSrc = Join-Path $AppDir 'weights'
