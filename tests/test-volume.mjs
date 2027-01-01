@@ -67,6 +67,7 @@ try {
   }
   const fakeFetch = async (url) => {
     if (String(url).endsWith('/v1/health')) return new Response(JSON.stringify({ ok: true, engines: [{ name: 'gsv', loaded: true }] }), { status: 200, headers: { 'content-type': 'application/json' } });
+    if (String(url).endsWith('/docs')) return new Response('<html>gsv docs</html>', { status: 200, headers: { 'content-type': 'text/html' } });
     if (String(url).endsWith('/v1/speak/file')) return new Response(tinyWav(), { status: 200, headers: { 'content-type': 'audio/wav', 'x-duration-ms': '100' } });
     return new Response('not found', { status: 404 });
   };

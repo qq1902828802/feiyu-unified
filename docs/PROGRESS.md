@@ -1839,3 +1839,17 @@
 - **P1-1 语音看门狗**：`lib/modules/voice.js` 连续 3 次（约 90s）探测失败自动重启 voxd（退避 1 分钟、连续 3 次后暂停并在 status.error 报错；status 增加 `watchdog` 信息）；`startEngine` 在 `run.bat` 提前退出时重试一次（修重载竞态）；`stopEngine` 只杀本插件启动的 voxd 进程树，不再调 `stop.bat` 杀外部 GSV（用户确认：GSV 保留）。
 - **测试**：`tests/run-all.mjs` **55/55**；import 检查 307 文件/562 引用 OK；config paths OK。
 - **验证**：`release-check.mjs` 端到端实测（`--skip-data-pack --skip-tests` 到 `D:\下载\_release-p0test`）：主包 820.7MB / manifest 4617 文件校验通过 / 产物脱敏扫描 0 命中 / `plugin/src/identity-guard.js` 在包内 / 模板 state.db 空库 / 文档包 3 文件；`--verify-only` 11/11 通过。顺带修：主包产物扫描把 `qq-ai-sing/pipeline/secrets/README_netease_cookie.md`（含本机路径）拦下，已改为整个 `pipeline/secrets/` 不进包。
+
+## P1-1 线上验证 + 语音看门狗补强（2027-01-01 22:25）
+- 线上验证（DSH 51699）：
+  - 重载 voice 模块（`POST /api/modules/voice/reload`）：**11s** 返回 `ok:true/ready`，GSV PID 不变、voxd 换新 PID，不再 pending 90s；
+  - 杀 voxd（8765）：**94s** 自动重启恢复（≤2 分钟），GSV PID 不变，`status.watchdog.attempts=1` → 恢复后清零；
+  - 杀 GSV（9880）：**102s** 自动拉起 `gsv.bat` 恢复，voxd PID 不变；
+  - 停用/启用插件：停用时 voxd/ASR 退出、GSV 存活；启用后 GSV 同 PID 复用、voxd 6s 就绪；TTS `/api/voice/preview` 200（137KB / 2.86s）。
+  - 注意：`POST /api/modules/voice/reload` 只重跑内存里模块的 init，**不会重新 import 磁盘代码**；加载新代码要用 `plugin_manager set_plugin` 对 `include:surfcore-unified` 做 disable→enable（或重启 DSH）。
+- 修的问题（线上实测暴露）：
+  - `killOwnedEngine` 原 `taskkill /T` 会把 run.bat 树里的 gsv.bat/GSV 一起杀 → 改为用 PowerShell 找 owned 树里 CommandLine 含 `voxd` 的进程逐个杀（含 TTS 端口兜底），run.bat 自己若还活着只结束它本身（不带 /T），保留 gsv.bat/GSV；`stopEngine` 仍只处理本插件启动的 voxd。
+  - reload 竞态：dispose 里 `void stopEngine()` 未 await → 新 init 的 probe 看到旧 voxd 还活着跳过 autoStart，要等 90s 看门狗；改为 dispose 异步 `await stopEngine()`，`module-actions.reloadModule('voice')` 轮询等到 ready（≤90s）再返回。
+  - GSV 中途挂掉不可见：voxd 的 `engines[].loaded` 只在启动时设置一次 → 新增 `probeGsv()`（GET `${gsv_url}/docs`，`gsv_url` 从 runtimeDir/config.toml 读取、回退 dataDir/voice/config.toml）；看门狗判定 `health && gsvReady()`，GSV 连续 3 次失败只 `startGsv()`（spawn gsv.bat，不重启 voxd）；status/overview 暴露 `watchdog` 与 `gsv {url, ok, error}`，state 以 gsvReady 为准；去掉会拖慢恢复的 90s 启动宽限期。
+  - `probe()` 不再重置 restartAttempts/paused（只在看门狗确认健康时重置），避免 GSV 失败时无限重试不暂停。
+- 测试：`tests/test-modules.mjs`、`tests/test-volume.mjs` 的 fakeFetch 补 `/docs` 200；`tests/run-all.mjs` **55/55**、eval **55/55**、real-smoke **13/13**、在线体检 **36/36**。
