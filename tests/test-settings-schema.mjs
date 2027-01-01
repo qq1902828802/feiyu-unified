@@ -28,7 +28,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'surfcore-unified-settings-'))
 try {
   assert.equal(SETTINGS_TABS.length, 14);
   assert.deepEqual(SETTINGS_TABS.map((t) => t.id), ['overview', 'model', 'characters', 'qq', 'voice', 'pet', 'bili', 'tokens', 'watch', 'memory', 'all-params', 'diag', 'diary', 'doubao']);
-  assert.equal(SETTINGS_FIELDS.length, 400, 'settings schema should keep all currently-effective settings');
+  assert.equal(SETTINGS_FIELDS.length, 399, 'settings schema should keep all currently-effective settings');
   assert.equal(new Set(SETTINGS_FIELDS.map((f) => f.path)).size, SETTINGS_FIELDS.length, 'settings paths must be unique');
   const doubaoField = SETTINGS_FIELDS.find((f) => f.path === 'advanced.doubaoChat.enabled');
   assert.ok(SETTINGS_FIELDS.some((f) => f.path === 'advanced.doubaoChat.memoryAsPrivate'), 'doubao memoryAsPrivate setting should exist');
@@ -86,7 +86,6 @@ try {
   }
   assert.ok(SETTINGS_FIELDS.some((f) => f.path === 'advanced.socialV2.conversation.perGroup'), 'per-group reply mode setting should exist');
   assert.ok(SETTINGS_FIELDS.some((f) => f.path === 'advanced.socialV2.free.keywords'), 'free mode keywords setting should exist');
-  assert.ok(SETTINGS_FIELDS.some((f) => f.path === 'advanced.socialV2.conservative.probabilityContextCount'), 'probability context count setting should exist');
   assert.ok(!SETTINGS_FIELDS.some((f) => f.path.startsWith('advanced.socialV2.wake.') && f.path !== 'advanced.socialV2.wake.backlogMaxSessions'), 'old shared wake fields should be gone');
   assert.ok(!SETTINGS_FIELDS.some((f) => f.path.startsWith('advanced.socialV2.tokenGuard.')), 'old shared tokenGuard fields should be gone');
   assert.ok(SETTINGS_TABS.find((t) => t.id === 'qq').advanced.length > 0, 'module tab should have advanced groups');

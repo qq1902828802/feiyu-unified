@@ -1940,3 +1940,10 @@
 - `lib/prompt-blocks.js`：`buildQQPrompt` 新增 `wakeReason` / `probabilitySegmentCount` 选项并传给 `modeModule(...).promptSections`。
 - 测试：新增 `tests/test-qq-probability-segment.mjs`（设置 clamp/schema；窗口默认 6 / 夹到 4–6 / 不足 N 条 / 含自己 / 单条 300 字 / 总长上限 / currentRow 补入 / inlinedIds；概率提示词含【随机搭话】+ 动态百分比，非概率和 free 没有；集成：概率唤醒无【未读消息】、窗口内 received 标 done、窗口外不动、`qq_mark_read` 不接不发送）；`test-settings-schema` 字段数 399→400。`run-all` **61/61**、eval **55/55**、smoke OK。
 - 线上：先查 `/api/modules/status` 确认 qq.pending==0，再 plugin `include:surfcore-unified` disable→enable；qq ready connected pending 0、voice ready gsv ok watchdog 0；live config 自动补 `probabilityContextCount: 6`（用户当前 probability 0.1 / mode free / perGroup 1064722459=conservative 未动）；schema API 返回新字段；无头 Edge 实测高级模式「保守回复模式参数」卡显示「概率搭话看最近几句」=6（min4 max6 step1）。
+
+### 回退：概率搭话改回原【未读消息】块，删除【这段群聊】窗口（2027-01-02 05:05）
+- 用户要求：改回原来的【未读消息】块，【这段群聊（最近 N 句）】删除。
+- 删除 `buildProbabilitySegment` 窗口与 `conservative.probabilityContextCount` 设置（schema 400→399，默认值 / clamp / prompt 的 `probabilitySegmentCount` 一并删）；`drainInbox` 的概率唤醒改回 `buildWakeContext(coreRef, key, row, wakeMeta)`（【最近消息】+【未读消息】，内联未读投递后标 done）。
+- 保留【随机搭话】提示词（只在 `wakeReason === 'probability'` 时）：去掉「最近 N 句」措辞 →「先看下面的群聊消息：」；百分比仍按 `conservative.probability` 动态算；`qq_mark_read` / `qq_close_conversation` 照旧。
+- 测试：`tests/test-qq-probability-segment.mjs` → `tests/test-qq-probability-prompt.mjs`（窗口导出/设置已删；概率 prompt 有【随机搭话】无【这段群聊】；集成：概率唤醒有【未读消息】+【最近消息】、内联未读标 done、`qq_mark_read` 不接不发送）；`test-settings-schema` 400→399。run-all **61/61**、eval **55/55**、smoke OK。
+- 线上：pending==0 后 plugin disable→enable；qq ready connected pending 0；live config 不再有 probabilityContextCount；schema 无该字段。
