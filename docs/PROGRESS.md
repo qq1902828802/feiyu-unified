@@ -1870,3 +1870,9 @@
 - **P2-2 第三方补丁管理**：新增 `scripts/lib/third-party-patches.mjs`（补丁清单：`dsh-handoff-session` 的 `presetForSession` 继承补丁的 markers/原因/重放提示）与 `scripts/check-third-party-patches.mjs`（`--profile` 可指定 profile；补丁在=OK、升级覆盖=MISSING+重放提示、未安装=SKIP）；本机实测 `dsh-handoff-session@0.12.6` 补丁 OK。`tests/test-third-party-patches.mjs` 覆盖三种状态。
 - **P2-3 state.db 每日备份**：新增 `lib/advanced/state-backup.js`（`VACUUM INTO backups/state/state-YYYYMMDD.db`，同日跳过，保留 7 天自动清理，缺失不报错）；`lib/core.js` 启动时补一次 + 每 6 小时检查；`scripts/backup-state.mjs`；本机实测生成 `backups/state/state-20270101.db`（929,792 bytes）。`tests/test-state-backup.mjs` 覆盖备份内容/同日跳过/旧备份清理/缺失/契约。
 - **验证**：`node tests/run-all.mjs` **59/59**；`node eval/run-behavior.mjs` 55/55；`node scripts/check-third-party-patches.mjs` OK；`node scripts/backup-state.mjs` 实测 ok；`npm run verify` 全绿（待最终复核）。未做：P1-3 的打包产物 fixture 测试（build 依赖完整权重/sing-runtime，暂用 release-check 实测替代）。
+
+### 收尾：插件重载竞态修复（23:00）
+- 现象：快速 disable→enable 插件后 voice 卡 `pending`（owned=false、watchdog 计数不动、voxd 没起来）。
+- 原因：`index.js` 的 `ctx.effect` 清理里 `void core.stop()` 没返回 Promise → 旧 core 的 `voice.stopEngine`（异步杀 voxd）与新 core 的 `init → startEngine` 重叠，把新拉起的 voxd 杀掉；`cordis` 的插件卸载本身是 async 且会 await effect disposer，所以改为 `return core.stop().catch(() => {})`。
+- 验证：日志顺序变为 `[core] stopped` → `[module:voice] init`；enable 后 4s voice ready、GSV PID 不变；`npm run verify` **59/59 + eval 55/55 + smoke OK + patches OK**；在线体检 **36/36**、real-smoke **13/13**、TTS `/api/voice/preview` 200。
+- 提交：`93a0d4e`（P1-1 线上验证+GSV 看门狗）→ `ff5be1b`（P1-2 持久日志）→ `06079bc`（P1-3 集成测试 + P2）→ `654caca`（插件卸载 await core.stop），均已推送 origin/main。
