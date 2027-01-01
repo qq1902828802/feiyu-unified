@@ -1828,4 +1828,4 @@
 - 内容：v0.1.0 之后的改动，主要是「豆包闲聊当特殊 QQ 私聊」（注入首轮全量+增量、Q/A 进消息表/记忆卡/向量、主人私聊可见豆包记录、轻量记忆放开）以及本地检查/清理修复。
 - 发布前修复隐私泄漏：主包 `state.db` 模板之前只删记忆镜像/会话映射，仍会把本机真实聊天（644 条 messages、581 条 outbox、712 条 events）和含 QQ 号的 kv 带进公开主包；现改为清空 `messages/outbox/events/conversations/kv/usage_daily` 只留空表结构，并在打包时扫描模板 state.db 敏感串（0 命中才通过）。`docs/RELEASE.md` 同步说明。
 - 打包：`SurfCore-main-v0.1.1.zip` 820.7MB（manifest 4613 文件）、`SurfCore-baimi-data-pack.zip` 12.4MB（184 文件，AES-256）、`SurfCore-docs-v0.1.1.zip` 16.3KB；脱敏检查通过、插件测试 53/53。
-- 发布：tag/Release `v0.1.1`；附件 sha256 见 `release-manifest.json`。
+- 发布完成：https://github.com/qq1902828802/feiyu-unified/releases/tag/v0.1.1 （tag `v0.1.1` → `1ed8730`，3 个附件已上传，sha256 与本地 `release-manifest.json` 一致；README 已更新 v0.1.1 链接）。
