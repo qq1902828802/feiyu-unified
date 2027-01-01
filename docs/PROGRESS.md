@@ -1838,3 +1838,4 @@
 - **P0-5 发布自检**：新增 `scripts/release-check.mjs`（打包或 `--verify-only`）：manifest 版本/tag/commit、附件大小+sha256、主包条目（含 `plugin/src/identity-guard.js`）、`plugin/package.json` 版本、模板 state.db 空库+敏感串、文档包 3 文件。
 - **P1-1 语音看门狗**：`lib/modules/voice.js` 连续 3 次（约 90s）探测失败自动重启 voxd（退避 1 分钟、连续 3 次后暂停并在 status.error 报错；status 增加 `watchdog` 信息）；`startEngine` 在 `run.bat` 提前退出时重试一次（修重载竞态）；`stopEngine` 只杀本插件启动的 voxd 进程树，不再调 `stop.bat` 杀外部 GSV（用户确认：GSV 保留）。
 - **测试**：`tests/run-all.mjs` **55/55**；import 检查 307 文件/562 引用 OK；config paths OK。
+- **验证**：`release-check.mjs` 端到端实测（`--skip-data-pack --skip-tests` 到 `D:\下载\_release-p0test`）：主包 820.7MB / manifest 4617 文件校验通过 / 产物脱敏扫描 0 命中 / `plugin/src/identity-guard.js` 在包内 / 模板 state.db 空库 / 文档包 3 文件；`--verify-only` 11/11 通过。顺带修：主包产物扫描把 `qq-ai-sing/pipeline/secrets/README_netease_cookie.md`（含本机路径）拦下，已改为整个 `pipeline/secrets/` 不进包。
