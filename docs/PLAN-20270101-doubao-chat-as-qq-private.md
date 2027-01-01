@@ -122,10 +122,23 @@
 - 可见性：默认只在豆包会话 + 主人私聊；群聊/其他私聊不出现；用测试锁死边界。
 - 回滚：新增逻辑用配置/开关隔离（如 `advanced.doubaoChat.memoryAsPrivate` 默认 true，可关）；关闭后回到当前行为（摘要记录 + 全量注入）。
 
-## 6. 待确认（动手前）
+## 6. 已确认（2027-01-01）
 
-1. **可见性**：豆包记忆要不要在主人私聊里也能看到？建议“是”（特殊 QQ 私聊），群聊/其他私聊不可见。
-2. **逐条消息**：是否接受把豆包 Q/A 写进 `state.db messages`（走现有 memory-card/向量维护）？还是只保留摘要记录 + 向量摘要？
-3. **来源命名**：新增 `source:'doubao'`（platform qq、scope qq、private）还是复用 `qq-private`？建议新增 `doubao`，方便在记忆页/复核里区分。
-4. **轻量记忆**：`doubao:chat` 的轻量记忆与主人私聊 `private:<owner>` 是否互通？建议分开（各自 key）。
-5. **配置开关**：是否需要 `advanced.doubaoChat.memoryAsPrivate`（默认 true）和 `ownerPrivateReadsDoubao`（默认 true）？
+1. **可见性**：豆包会话 + 主人私聊可见（主人私聊里带 `[豆包]` 前缀、低权重）；群聊/其他私聊不可见。
+2. **逐条消息**：把豆包 Q/A 写进 `state.db messages`（key `doubao:chat`），走现有记忆卡 ingest + 向量记忆维护；同时保留收尾摘要记录。
+3. **来源命名**：新增 `source:'doubao'`（platform qq、scope qq、private true、conversationKey `doubao:chat`、tags doubao/chat）；主人判定仍按 `qq-owner`，不会误认。
+4. **轻量记忆**：`doubao:chat` 与主人私聊 `private:<owner>` **两边分开、不互通**（各记各的 key）。
+5. **配置开关**：加两个，默认开：
+   - `advanced.doubaoChat.memoryAsPrivate`（默认 true；关掉回到当前行为：只写摘要记录、不写 messages/向量）
+   - `advanced.memoryCard.sharing.ownerPrivateReadsDoubao`（默认 true；主人私聊可看豆包记忆）
+   - 需要同步设置页字段/schema（字段数 +2）和 `test-settings-schema` 字段数断言。
+
+## 7. 验收标准（实施时对照）
+
+- [ ] 豆包闲聊第 1 轮（新会话/rollover/静态指纹变化）全量；第 2 轮起增量；记忆变化时带 `【长期记忆（更新）】`
+- [ ] 豆包 Q/A 写入 `state.db messages`（key `doubao:chat`），记忆卡出现逐条记录 + 收尾摘要记录（source doubao、scope qq、private true）
+- [ ] 向量记忆有豆包记录；主人私聊按关键词能召回豆包记录（受 `ownerPrivateReadsDoubao` 控制）
+- [ ] 豆包会话提示词能读到自己的记忆块 `blocks['doubao:chat']`；主人私聊块带 `[豆包]` 前缀、低权重
+- [ ] 轻量记忆：豆包会话可用 `qq_memory_append/query/remove`，key `doubao:chat`；主人私聊看不到豆包轻量记忆
+- [ ] 关掉 `memoryAsPrivate` 回到原行为（摘要记录 + 全量注入）
+- [ ] 插件测试 52+ 通过、eval 55/55；按 `docs/RELEASE.md` 发 v0.1.1
