@@ -296,7 +296,7 @@ try {
       const rel = path.relative(qqSing, src).split(path.sep).join('/');
       if (!rel) return true;
       if (/(^|\/)(\.git|__pycache__|node_modules|jobs|runs|artifact_cache|sources_lossless|audio|\.venv|venv)(\/|$)/.test(rel)) return false;
-      if (rel === 'pipeline/secrets/netease_cookies.json') return false;
+      if (/^pipeline\/secrets(\/|$)/.test(rel)) return false; // 凭据与本地路径说明都不进包
       if (rel === 'pipeline/config.local.json') return false;
       if (/\.(pyc|pyo|log)$/.test(rel)) return false;
       return true;
@@ -342,6 +342,7 @@ try {
       const hits = [];
       for (const f of listFiles(stage)) {
         if (f.rel === 'manifest.json') continue;
+        if (f.rel === 'plugin/scripts/lib/forbidden-rules.mjs') continue; // 脱敏规则文件自身含规则字面量
         const st = fs.statSync(f.full);
         if (st.size > 8 * 1024 * 1024) continue;
         if (binaryExt.test(f.rel)) continue;
