@@ -42,9 +42,9 @@
 
 安装包分两部分（放在 Release 附件里，不在 git 仓库内）：
 
-- **主包**：`SurfCore一体版-主包-v0.1.0.zip` / Release 附件 `SurfCore-main-v0.1.0.zip`
+- **主包**：`SurfCore-main-v0.1.0.zip`
   （插件 + 默认数据模板 + 当前音色权重 + qq-ai-sing + 配方）
-- **数据整包**（可选）：`大肥鱼白米数据包.zip` / Release 附件 `SurfCore-baimi-data-pack.zip`
+- **数据整包**（可选）：`SurfCore-baimi-data-pack.zip`（大肥鱼白米数据包）
   （AES-256 加密，导入时输入密码）
 
 ### 一键安装
