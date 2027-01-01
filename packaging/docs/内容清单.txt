@@ -15,7 +15,7 @@ surf core一体版（成品）\
 ├─ 卸载.ps1                     卸载程序：移除依赖/bundles 条目/目录联接/程序目录（保留数据目录）
 ├─ SurfCore一体版-主包-v0.1.0.zip
 │                               主包（安装程序解压到 %USERPROFILE%\.dsh\surfcore-unified-app）
-└─ 大肥鱼白米数据包.zip          白米数据整包（可选导入；AES-256 加密，密码请向作者获取）
+└─ 大肥鱼白米数据包.zip          白米数据整包（可选导入；AES-256 加密）
 
 二、主包 zip 内容
 -----------------
@@ -182,5 +182,5 @@ SurfCore一体版-主包-v0.1.0.zip 解压后：
 --------------
 - 安装包版本：v0.1.0（2027-01-01）
 - 主包 zip 内 manifest.json：解压后由 安装.ps1 调用 verify-package.mjs 校验（有 node 时）
-- 数据整包导入时校验包内 manifest 的 sha256；压缩包为 AES-256 加密（密码请向作者获取）
+- 数据整包导入时校验包内 manifest 的 sha256；压缩包为 AES-256 加密
 - 插件兼容：DSH Desktop 0.3.0-rc.2（engines.dsh >=0.3.0-rc.2；其他版本安装脚本会警告）

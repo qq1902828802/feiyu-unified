@@ -33,7 +33,8 @@
 - Release：https://github.com/qq1902828802/feiyu-unified/releases/tag/v0.1.0
 - Release 附件：
   - `SurfCore-main-v0.1.0.zip`（主包，约 821 MB）
-  - `SurfCore-baimi-data-pack.zip`（白米数据整包，约 15 MB，AES-256 加密，密码请向作者获取）
+  - `SurfCore-baimi-data-pack.zip`（白米数据整包，约 15 MB，AES-256 加密）
+  - `SurfCore-docs-v0.1.0.zip`（使用说明 / 插件介绍 / 内容清单，约 16 KB）
 - 注意：仓库已公开；数据整包为加密文件，含个人角色/记忆/日记等，请勿二次分发或公开密码。
 
 ### 安装包内容
@@ -43,7 +44,7 @@
 - **主包**：`SurfCore一体版-主包-v0.1.0.zip` / Release 附件 `SurfCore-main-v0.1.0.zip`
   （插件 + 默认数据模板 + 当前音色权重 + qq-ai-sing + 配方）
 - **数据整包**（可选）：`大肥鱼白米数据包.zip` / Release 附件 `SurfCore-baimi-data-pack.zip`
-  （AES-256 加密，导入时输入密码；密码请向作者获取）
+  （AES-256 加密，导入时输入密码）
 
 ### 一键安装
 
