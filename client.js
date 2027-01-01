@@ -1361,15 +1361,60 @@ window.__ModuleLoader__.load({
           h("div", { className: "scu-actions" }, h("button", { type: "button", className: "scu-btn", onClick: () => void loadQqSessions() }, "刷新会话列表")));
       }
 
+      function qqModeFieldsCard(title, prefix) {
+        const fields = allFields.filter((f) => f.path.startsWith(prefix));
+        if (!fields.length) return null;
+        return h("div", { className: "scu-card" },
+          h("h4", null, title),
+          h("div", { className: "scu-fields" }, fields.map(fieldRow)));
+      }
+
+      function qqReplyModesView() {
+        const modeField = fieldByPath["advanced.socialV2.conversation.mode"];
+        const perGroupField = fieldByPath["advanced.socialV2.conversation.perGroup"];
+        if (!modeField || !perGroupField) return null;
+        const mode = String(fieldCurrent(modeField) ?? "");
+        const perGroupRaw = fieldCurrent(perGroupField);
+        const perGroup = perGroupRaw && typeof perGroupRaw === "object" && !Array.isArray(perGroupRaw) ? perGroupRaw : {};
+        const whitelist = Array.isArray(data?.config?.qq?.allowGroups) ? data.config.qq.allowGroups : [];
+        const groups = [...new Set(whitelist.map((x) => String(x ?? "").trim()).filter((x) => /^\d+$/.test(x)))];
+        const setGroupMode = (gid, v) => {
+          const next = { ...perGroup };
+          if (v === "") delete next[gid]; else next[gid] = v;
+          updateField(perGroupField, next);
+        };
+        const defaultLabel = mode === "free" ? "自由回复模式" : "保守回复模式";
+        return h("div", null,
+          h("div", { className: "scu-card" },
+            h("h4", null, "按群回复模式"),
+            h("div", { className: "scu-hint" }, "自动读取 QQ 群白名单（qq.allowGroups）：有多少个群就列多少条，每个群单独选回复模式；没单独设置的群用默认模式。"),
+            h("div", { className: "scu-field" },
+              h("div", { className: "scu-field-label" }, "默认回复模式"),
+              h("select", { className: "scu-input", value: mode, onChange: (e) => updateField(modeField, e.target.value) },
+                (modeField.options ?? []).map(([v, label]) => h("option", { key: v, value: v }, label)))),
+            groups.length
+              ? h("div", { className: "scu-fields" }, groups.map((gid) => h("div", { className: "scu-field", key: gid },
+                  h("div", { className: "scu-field-label" }, `群 ${gid}`),
+                  h("select", { className: "scu-input", value: perGroup[gid] ?? "", onChange: (e) => setGroupMode(gid, e.target.value) },
+                    h("option", { value: "" }, `跟随默认（${defaultLabel}）`),
+                    h("option", { value: "free" }, "自由回复模式"),
+                    h("option", { value: "conservative" }, "保守回复模式")))))
+              : h("div", { className: "scu-hint", style: { marginTop: "8px" } }, "白名单里还没有群：先到「管理员与白名单」的 QQ 群白名单里加群。")),
+          qqModeFieldsCard("自由回复模式", "advanced.socialV2.free."),
+          qqModeFieldsCard("保守回复模式", "advanced.socialV2.conservative."));
+      }
+
       function schemaTabView(tabDef) {
         const basicGroups = (tabDef?.basic ?? [])
-          .map((g) => ({ ...g, fields: (g.fields ?? []).filter((f) => !simpleMode || f.simple !== false) }))
+          .map((g) => ({ ...g, fields: (g.fields ?? []).filter((f) => !f.hidden && (!simpleMode || f.simple !== false)) }))
           .filter((g) => !simpleMode || (g.fields?.length ?? 0) > 0);
         const advancedGroups = simpleMode
           ? (tabDef?.advanced ?? [])
-            .map((g) => ({ ...g, fields: (g.fields ?? []).filter((f) => f.simple === true) }))
+            .map((g) => ({ ...g, fields: (g.fields ?? []).filter((f) => !f.hidden && f.simple === true) }))
             .filter((g) => g.fields.length > 0)
-          : (tabDef?.advanced ?? []);
+          : (tabDef?.advanced ?? [])
+            .map((g) => ({ ...g, fields: (g.fields ?? []).filter((f) => !f.hidden) }))
+            .filter((g) => g.fields.length > 0);
         const basicCount = basicGroups.reduce((n, g) => n + (g.fields?.length ?? 0), 0);
         let extra = null;
         const pageView = PAGE_VIEWS[tab];
@@ -1381,6 +1426,7 @@ window.__ModuleLoader__.load({
         }
         return h("div", null,
           activeModuleCard ? overviewModuleCard(activeModuleCard) : null,
+          tab === "qq" ? qqReplyModesView() : null,
           tab === "qq" ? qqSessionsCard() : null,
           basicCount > 0
             ? basicGroups.map((g) => h("div", { className: "scu-card", key: g.id },

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { evaluateWakeGate, advState, markWake, recordClosure } from '../lib/advanced/qq-gate.js';
+import { evaluateWakeGate, advState, markWake, recordClosure } from '../lib/advanced/reply-modes/index.js';
+import { normalizeConfig } from '../lib/config.js';
 import { normalizeQqFishGuard } from '../lib/advanced/fish-guard.js';
 import { normalizeMemoryCardConfig } from '../lib/advanced/memory-card.js';
 import { buildWakeContext, buildQQPrompt } from '../lib/modules/qq.js';
@@ -9,7 +10,7 @@ import { peakOffloadActive, backgroundTasksAllowed } from '../lib/advanced/backg
 function makeCore(advanced = {}) {
   const kv = new Map();
   return {
-    config: { qq: { ownerQQ: '10001' }, advanced },
+    config: normalizeConfig({ qq: { ownerQQ: '10001' }, advanced }),
     state: {
       kvGet(k, d) { return kv.has(k) ? kv.get(k) : d; },
       kvSet(k, v) { kv.set(k, v); return v; },
@@ -18,16 +19,8 @@ function makeCore(advanced = {}) {
   };
 }
 
-const base = {
-  socialV2: {
-    enabled: true,
-    wake: { defaultMode: 'diving', recommendedKeywords: ['白米'], recommendedQuestion: false, recommendedProbability: 0, batchWindowMs: 6000, localFilterEnabled: false },
-    tokenGuard: { enabled: true, maxWakesPerDay: 20, privateMaxWakesPerDay: 10, minWakeGapMs: 120000, directBypassGap: true, directBypassDay: true },
-  },
-  fishGuard: { enabled: false },
-};
-
-const core = makeCore(base);
+const core = makeCore({ socialV2: { conservative: { probability: 0, fishGuard: { enabled: false }, tokenGuardEnabled: false } } });
+assert.equal(core.config.advanced.socialV2.conversation.mode, 'conservative', 'default reply mode is conservative');
 const privateGate = evaluateWakeGate(core, 'private:10001', {}, { text: '你好' });
 assert.equal(privateGate.wake, true);
 assert.equal(privateGate.reason, 'private');
@@ -40,29 +33,30 @@ const groupAt = evaluateWakeGate(core, 'group:20001', {}, { text: '@机器人 �
 assert.equal(groupAt.wake, true);
 assert.equal(groupAt.reason, 'atMention');
 
-const atOffCore = makeCore({ ...base, socialV2: { ...base.socialV2, wake: { ...base.socialV2.wake, recommendedAtMention: false } } });
+const atOffCore = makeCore({ socialV2: { conservative: { probability: 0, fishGuard: { enabled: false }, tokenGuardEnabled: false, atMention: false } } });
 const atOff = evaluateWakeGate(atOffCore, 'group:20001', {}, { text: '@机器人 你好', atSelf: true });
 assert.equal(atOff.wake, false);
 
-const rateCore = makeCore({ ...base, socialV2: { ...base.socialV2, wake: { ...base.socialV2.wake, maxWakePerMinute: 1 } } });
+const rateCore = makeCore({ socialV2: { conservative: { probability: 0, fishGuard: { enabled: false }, tokenGuardEnabled: false, maxWakePerMinute: 1, maxWakePerHour: 0 } } });
 markWake(rateCore, 'group:20001', 'atMention', 1500);
 const rateBlocked = evaluateWakeGate(rateCore, 'group:20001', {}, { text: '白米', atSelf: true }, { now: 2000 });
 assert.equal(rateBlocked.wake, false);
 assert.equal(rateBlocked.reason, 'wakeRateMinute');
 
 const groupKeyword = evaluateWakeGate(core, 'group:20001', {}, { text: '白米在吗' });
-assert.equal(groupKeyword.wake, true);
+assert.equal(groupKeyword.wake, false, 'conservative mode no longer wakes on keywords / questions');
 
-const guardCore = makeCore({ ...base, fishGuard: { ...base.fishGuard, enabled: true } });
-assert.equal(normalizeQqFishGuard(guardCore.config.advanced.fishGuard).enabled, true);
 assert.equal(normalizeQqFishGuard({}).enabled, false, 'QQ fish guard defaults to off');
+const defaultCore = makeCore();
+assert.equal(defaultCore.config.advanced.socialV2.conservative.fishGuard.enabled, true, 'conservative fish guard is on by default');
+assert.equal(defaultCore.config.advanced.socialV2.free.fishGuard.enabled, false, 'free fish guard is off by default');
 
 markWake(core, 'private:10001', 'private', 1000);
 assert.equal(advState(core, 'private:10001').wakeTimes.length, 1);
 recordClosure(core, 'private:10001', { summary: '测试收尾', nextOpening: '下次继续', at: 1000 });
 assert.equal(advState(core, 'private:10001').closure.summary, '测试收尾');
 
-const closureCore = makeCore({ ...base, socialV2: { ...base.socialV2, closure: { enabled: true, maxSummaryChars: 20, maxNextOpeningChars: 10 } } });
+const closureCore = makeCore({ socialV2: { conservative: { probability: 0, fishGuard: { enabled: false }, tokenGuardEnabled: false, closureMaxSummaryChars: 20, closureMaxNextOpeningChars: 10 } } });
 recordClosure(closureCore, 'private:10001', { summary: '1234567890123456789012345', nextOpening: '123456789012345', at: 1000 });
 const closed = advState(closureCore, 'private:10001').closure;
 assert.equal(closed.summary.length, 20);
@@ -113,23 +107,23 @@ const promptCore = {
   memory: { getPersonaText: () => 'PERSONA_TEXT', getMemoryPrompt: () => 'MEMORY_TEXT', getAlignmentText: () => 'ALIGN_TEXT', getVectorRecall: () => '' },
   knowledge: { prefetch: () => [] },
 };
-const originalPrompt = buildQQPrompt(promptCore, 'hello', { conversationKey: 'group:1' });
-assert.ok(originalPrompt.includes('【安静收尾】'));
-assert.ok(originalPrompt.includes('【活跃期】'), 'original mode keeps active-phase hint');
-assert.ok(!originalPrompt.includes('qq_wait_for_messages'), 'wait tool is gone');
-assert.ok(!originalPrompt.includes('【等待方式】'));
-assert.ok(originalPrompt.includes('PERSONA_TEXT'));
-const alwaysPromptCore = { ...promptCore, config: { ...promptCore.config, advanced: { ...promptCore.config.advanced, socialV2: { ...promptCore.config.advanced.socialV2, conversation: { mode: 'always' } } } } };
-const alwaysPrompt = buildQQPrompt(alwaysPromptCore, 'hello', { conversationKey: 'group:1', batch: true, mustReply: false });
-assert.ok(alwaysPrompt.includes('【群聊消息】'));
-assert.ok(alwaysPrompt.includes('qq_mark_read'));
-assert.ok(!alwaysPrompt.includes('【活跃期】'), 'always mode has no active-phase hint');
-const alwaysMust = buildQQPrompt(alwaysPromptCore, 'hello', { conversationKey: 'group:1', batch: true, mustReply: true });
-assert.ok(alwaysMust.includes('请回复消息'));
-const privateAlways = buildQQPrompt(alwaysPromptCore, 'hello', { conversationKey: 'private:1001' });
-assert.ok(privateAlways.includes('私聊每条消息都会叫醒你'));
-assert.ok(!privateAlways.includes('【活跃期】'));
-assert.ok(!privateAlways.includes('【群聊消息】'));
+const conservativePrompt = buildQQPrompt(promptCore, 'hello', { conversationKey: 'group:1' });
+assert.ok(conservativePrompt.includes('【安静收尾】'));
+assert.ok(!conservativePrompt.includes('【活跃期】'), 'conservative mode has no active-phase hint');
+assert.ok(!conservativePrompt.includes('【潜水 / 唤醒建议】'), 'wake hint is gone');
+assert.ok(!conservativePrompt.includes('qq_wait_for_messages'), 'wait tool is gone');
+assert.ok(!conservativePrompt.includes('【等待方式】'));
+assert.ok(conservativePrompt.includes('PERSONA_TEXT'));
+const freePromptCore = { ...promptCore, config: { ...promptCore.config, advanced: { ...promptCore.config.advanced, socialV2: { ...promptCore.config.advanced.socialV2, conversation: { mode: 'free' } } } } };
+const freePrompt = buildQQPrompt(freePromptCore, 'hello', { conversationKey: 'group:1', batch: true, mustReply: false });
+assert.ok(freePrompt.includes('【群聊消息】'));
+assert.ok(freePrompt.includes('qq_mark_read'));
+assert.ok(!freePrompt.includes('【活跃期】'), 'free mode has no active-phase hint');
+const freeMust = buildQQPrompt(freePromptCore, 'hello', { conversationKey: 'group:1', batch: true, mustReply: true });
+assert.ok(freeMust.includes('请回复消息'));
+const privateFree = buildQQPrompt(freePromptCore, 'hello', { conversationKey: 'private:1001' });
+assert.ok(privateFree.includes('私聊每条消息都会叫醒你'));
+assert.ok(!privateFree.includes('【群聊消息】'));
 const incrementalPrompt = buildQQPrompt(promptCore, 'hello', { incremental: true });
 assert.ok(incrementalPrompt.includes('【增量注入】'));
 assert.ok(!incrementalPrompt.includes('PERSONA_TEXT'));

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { createQQTools } from '../lib/modules/qq-tools.js';
-import { evaluateWakeGate } from '../lib/advanced/qq-gate.js';
+import { evaluateWakeGate } from '../lib/advanced/reply-modes/index.js';
+import { normalizeConfig } from '../lib/config.js';
 
 // 1) qq_mark_read 静默收尾：不再继续生成“（不插话）”，并且仍标记 markedRead。
 {
@@ -30,38 +31,38 @@ import { evaluateWakeGate } from '../lib/advanced/qq-gate.js';
   assert.equal(concluded, 1, 'qq_mark_read must conclude the turn to skip the wasted follow-up step');
 }
 
-// 2) 唤醒闸门分类：diving/spam 只决定一次；sleep/cooldown/rate 才可重试。
+// 2) 保守回复模式闸门：规则唤醒（@ / 主人 / 概率），关键词、提问、triggers 不再唤醒。
 {
-  const makeCore = (wake = {}, state = {}) => ({
-    config: {
-      qq: { ownerQQ: '10001' },
-      advanced: { socialV2: { enabled: true, wake: { defaultMode: 'diving', recommendedQuestion: false, recommendedProbability: 0, ...wake }, tokenGuard: { enabled: false }, fishGuard: { enabled: false } } },
-    },
-    state: {
-      kvGet: (key, fallback) => (key.startsWith('qq:adv:') ? state : fallback),
-      kvSet: () => {}, listInboxByKey: () => [],
-    },
+  const makeCore = (over = {}) => ({
+    config: normalizeConfig({ qq: { ownerQQ: '10001' }, advanced: { socialV2: { conservative: { probability: 0, fishGuard: { enabled: false }, tokenGuardEnabled: false, ...over } } } }),
+    state: { kvGet: () => null, kvSet: () => {}, listInboxByKey: () => [] },
   });
   const diving = evaluateWakeGate(makeCore(), 'group:20001', {}, { text: '普通群聊消息' });
   assert.equal(diving.wake, false);
   assert.equal(diving.reason, 'diving');
   assert.equal(diving.retryable, false, 'untriggered diving messages must not be retried every 15s');
 
-  const sleeping = evaluateWakeGate(makeCore({ defaultMode: 'active' }, { mode: 'diving', sleepUntil: 9999999999999 }), 'group:20001', {}, { text: '叫醒前' }, { now: 1000 });
-  assert.equal(sleeping.wake, false);
-  assert.equal(sleeping.retryable, true, 'sleeping again until sleepUntil is still a timed retry');
-
   const atSelf = evaluateWakeGate(makeCore(), 'group:20001', {}, { text: '@机器人', atSelf: true });
   assert.equal(atSelf.wake, true);
 
-  const speakerTrigger = evaluateWakeGate(makeCore({}, { mode: 'diving', triggers: { speakerIds: ['20002'] } }), 'group:20001', {}, { text: '普通消息', raw: { user_id: '20002' } });
-  assert.equal(speakerTrigger.wake, true, 'triggers.speakerIds should wake the conversation');
-  const keywordTrigger = evaluateWakeGate(makeCore({}, { mode: 'diving', triggers: { keywords: ['鲸鱼'] } }), 'group:20001', {}, { text: '今天看到鲸鱼了', raw: { user_id: '20003' } });
-  assert.equal(keywordTrigger.wake, true, 'triggers.keywords should wake the conversation');
+  const owner = evaluateWakeGate(makeCore(), 'group:20001', {}, { text: '普通消息', raw: { user_id: '10001' } });
+  assert.equal(owner.wake, true, 'owner speaks wakes conservative mode');
+  assert.equal(owner.reason, 'owner');
+  const ownerOff = evaluateWakeGate(makeCore({ ownerWake: false }), 'group:20001', {}, { text: '普通消息', raw: { user_id: '10001' } });
+  assert.equal(ownerOff.wake, false, 'ownerWake=false turns off the owner trigger');
 
-  const p1 = evaluateWakeGate(makeCore({ recommendedProbability: 0.5 }), 'group:20001', { id: 77 }, { text: '概率测试消息', raw: { user_id: '20003' } });
-  const p2 = evaluateWakeGate(makeCore({ recommendedProbability: 0.5 }), 'group:20001', { id: 77 }, { text: '概率测试消息', raw: { user_id: '20003' } });
+  // 关键词 / 提问不再唤醒保守模式
+  assert.equal(evaluateWakeGate(makeCore(), 'group:20001', {}, { text: '白米在吗？' }).wake, false);
+
+  const p1 = evaluateWakeGate(makeCore({ probability: 0.5 }), 'group:20001', { id: 77 }, { text: '概率测试消息', raw: { user_id: '20003' } });
+  const p2 = evaluateWakeGate(makeCore({ probability: 0.5 }), 'group:20001', { id: 77 }, { text: '概率测试消息', raw: { user_id: '20003' } });
   assert.equal(p1.wake, p2.wake, 'probability decision must be stable across retries of the same message');
+
+  // 自由回复模式：普通群消息 → 判断轮
+  const freeCore = { config: normalizeConfig({ qq: { ownerQQ: '10001' }, advanced: { socialV2: { conversation: { mode: 'free' }, free: { fishGuard: { enabled: false } } } } }), state: { kvGet: () => null, kvSet: () => {}, listInboxByKey: () => [] } };
+  const judge = evaluateWakeGate(freeCore, 'group:20001', {}, { text: '普通聊天' });
+  assert.equal(judge.wake, true);
+  assert.equal(judge.reason, 'judge');
 }
 
 console.log('qq gate & mark_read behavior OK');

@@ -49,13 +49,13 @@
 ## 三、按群模式
 
 - 全局默认：`advanced.socialV2.conversation.mode` → `free` | `conservative`
-- 按群覆盖：`advanced.socialV2.conversation.perGroup` → `{"985692982":"conservative"}`（内部存储，不用手填）
+- 按群覆盖：`advanced.socialV2.conversation.perGroup` → `{"123456789":"conservative"}`（内部存储，不用手填）
   - 只对 `group:<群号>` 生效；`private:*` 跟全局默认
   - `replyModeFor(core, key)`：群有合法覆盖就用覆盖，否则用全局；非法值忽略回退
 - 卡片「按群回复模式」：
   - 顶部：默认回复模式下拉（自由回复模式 / 保守回复模式）→ `conversation.mode`
   - 下面：**自动读 `qq.allowGroups` 白名单**，有多少个群就显示多少条，**每个群单独一条**
-  - 每条：`群 985692982　[回复模式 ▼]` → `conversation.perGroup`
+  - 每条：`群 123456789　[回复模式 ▼]` → `conversation.perGroup`
   - 行末下拉选项：跟随默认 / 自由回复模式 / 保守回复模式
   - 白名单为空 → 提示「先在 QQ 白名单里加群」；非数字 / 重复群号过滤去重
   - 改完点页面「保存配置」生效（不重载）

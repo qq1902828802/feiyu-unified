@@ -100,20 +100,15 @@ try {
   assert.equal(core.state.getConversation('private:1001').data.turnsSinceRoll, 3, 'normal turn counts too');
   assert.equal(fakeSnow.sent.length, 1, 'normal turn still falls back to sending');
 
-  // Turn 4: 设置唤醒状态（qq_set_wake_config diving）算“有动作”，不应累计 noActionCount。
-  const advKey = 'qq:adv:private:1001';
-  const adv0 = core.state.kvGet(advKey, {}) || {};
-  adv0.triggers = { keywords: ['等这个词'] };
-  core.state.kvSet(advKey, adv0);
+  // Turn 4: 无动作（没有工具发送、没有文本）→ conservative 的 noActionCount +1（状态在 qq:conservative:<key>）
   qq._testing.onSnowEvent({ ...event, message_id: 903, message: [{ type: 'text', data: { text: '安静' } }] });
   assert.ok(await waitFor(() => fakeDsh.prompts.length === 4), 'fourth message should be delivered');
   fakeDsh.emit({ id: fakeDsh.sessionId }, { type: 'turn/start', data: { turn: 4 } });
-  await tools.get('qq_control').execute({ method: 'qq_set_wake_config', mode: 'diving' }, { agent: { id: fakeDsh.sessionId } });
+  fakeDsh.emit({ id: fakeDsh.sessionId }, { type: 'assistant/message', data: { turn: 4, message: { content: [{ type: 'text', text: '' }] } } });
   fakeDsh.emit({ id: fakeDsh.sessionId }, { type: 'turn/end', data: { turn: 4 } });
   await sleep(50);
-  const adv1 = core.state.kvGet(advKey, {});
-  assert.equal(adv1.noActionCount || 0, 0, 'set wake config turn should not count as no-action');
-  assert.deepEqual(adv1.triggers, { keywords: ['等这个词'] }, 'triggers must be preserved');
+  const consState = core.state.kvGet('qq:conservative:private:1001', {});
+  assert.equal(consState.noActionCount, 1, 'no-action turn increments conservative noActionCount');
 
   await core.stop();
   console.log('qq mark_read / close_conversation turn counting OK');

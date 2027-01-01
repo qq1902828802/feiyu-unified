@@ -6,7 +6,7 @@ import path from 'node:path';
 import { createUnifiedCore } from '../lib/core.js';
 import { normalizeConfig } from '../lib/config.js';
 import { evaluateWakeBudget } from '../lib/advanced/token-guard.js';
-import { evaluateWakeGate } from '../lib/advanced/qq-gate.js';
+import { evaluateWakeGate } from '../lib/advanced/reply-modes/index.js';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'surfcore-unified-budget-'));
 try {
@@ -59,8 +59,8 @@ try {
 
   // qq-gate 把当日 QQ 花费传给 tokenGuard
   const gateCore = {
-    config: { qq: { ownerQQ: '1' }, advanced: { socialV2: { enabled: true, wake: { defaultMode: 'active' }, tokenGuard: { enabled: true, maxDailyCostCNY: 8, maxWakesPerDay: 100 } } } },
-    state: { kvGet: () => ({ mode: 'active' }), listInboxByKey: () => [] },
+    config: { qq: { ownerQQ: '1' }, advanced: { socialV2: { enabled: true, conservative: { probability: 1, tokenGuardEnabled: true, maxDailyCostCNY: 8, maxWakesPerDay: 100 } } } },
+    state: { kvGet: () => null, listInboxByKey: () => [] },
     budget: { usage: () => ({ cost: 9, tokens: 0 }) },
   };
   const gate = evaluateWakeGate(gateCore, 'group:1', { id: 1 }, { text: 'hi', raw: { user_id: '2' } });
@@ -76,12 +76,12 @@ try {
       advanced: {
         socialV2: {
           ...gateCore.config.advanced.socialV2,
-          tokenGuard: { enabled: true, maxDailyCostCNY: 0, maxWakesPerDay: 100, perGroupEnabled: true, perGroupDailyCostCNY: 1 },
+          conservative: { ...gateCore.config.advanced.socialV2.conservative, maxDailyCostCNY: 0, perGroupEnabled: true, perGroupDailyCostCNY: 1 },
         },
       },
     },
     state: {
-      kvGet: (k) => (String(k).startsWith('qq:usage:') ? { cost: 5 } : { mode: 'active' }),
+      kvGet: (k) => (String(k).startsWith('qq:usage:') ? { cost: 5 } : null),
       listInboxByKey: () => [],
     },
   };

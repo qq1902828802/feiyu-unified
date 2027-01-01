@@ -1902,3 +1902,18 @@
 - 测试：`tests/test-qq-conversation-modes.mjs` 改为：直呼后普通消息不再醒；5% 概率 200 条抽样有中有不中；手动 active 仍生效并到期回潜水。`run-all` 60/60、eval 55/55、smoke OK。
 - 线上：settings POST 生效（reloadRequired=false）、`POST /api/modules/qq/reload` 后 qq ready/connected；用保存后的 config 模拟：@ 后普通消息不醒，1000 条普通消息命中 4.8%。
 - 后续：用户要做「自由回复模式 / 保守回复模式」双轨（见 PLAN-20270102-qq-reply-modes-split.md）。
+
+## QQ 双回复模式（自由回复 / 保守回复）+ 按群模式（2027-01-02 04:05）
+- 用户定稿并执行：两套回复模式彻底隔离。
+  - **自由回复模式 free**（原 always）：普通群消息 → 判断轮；直呼 → 完整 prompt；判断轮 10 分钟 10 次；reply 后 30s 冷却；每日 45 元；无 5% 概率。
+  - **保守回复模式 conservative**（由 original 改造）：只认规则 @ / 叫名字 / 拍一拍 / 引用回复 / 主人说话(ownerWake) / 15% 概率 / 历史补醒；不要关键词、提问、triggers、active、sleepUntil、qq_set_wake_config；限额 200/天、5000ms、5/分、30/时、鱼群保护开、每日 45 元、无动作 3、收尾冷却 20 分钟。
+  - 按群：`conversation.perGroup` = { 群号: free|conservative }；`replyModeFor(core,key)`；设置页卡片自动列 `qq.allowGroups` 白名单群，每群一条下拉。
+- 代码：新 `lib/advanced/reply-modes/{free,conservative,index}.js`（两份独立 gate/state/prompt 实现 + 路由 + 设置归一/迁移），删除 `lib/advanced/qq-gate.js`。
+  - 状态拆 `qq:free:<key>` / `qq:conservative:<key>`（读时回退旧 `qq:adv:<key>`）。
+  - `lib/modules/qq.js`、`lib/prompt-blocks.js`、`lib/modules/qq-tools.js` 改走路由；删 `qq_set_wake_config`；删【活跃期】/【潜水·唤醒建议】；noActionLimit 只在 conservative。
+  - `lib/settings-schema.js` 新增 free.* / conservative.* 共 99 个 hidden 字段（由卡片渲染）；删旧 wake.*/tokenGuard.*/closure.*/fishGuard.*/history.wake/ignoreSpamCommands 字段；字段数 360→399。
+  - `lib/config.js` normalizeReplyModeSettings 迁移（always→free；旧 wake/tokenGuard/closure/fishGuard 等复制到两边；用户定稿的新值：probability .15、maxWakesPerDay 200、minWakeGapMs 5000、maxWakePerHour 30、fishGuard on、ownerWake on）。
+  - `lib/api-helpers.js` perGroup 校验；`client.js` 三张卡片（按群回复模式 / 自由回复模式 / 保守回复模式）+ hidden 字段过滤；`PROMPT_RULES_VERSION` → 2027-01-02.1。
+- 测试：重写 test-qq-conversation-modes / test-qq-gate-behavior / test-advanced / test-settings-schema / test-budget-scope / test-qq-mark-read-count；`run-all` 60/60、eval 55/55、smoke OK。
+- 线上：plugin disable→enable 加载新代码 → config 迁移并 POST 保存（mode=free）；qq ready/connected。
+- 备份：config.json.bak-before-reply-modes-20270102。

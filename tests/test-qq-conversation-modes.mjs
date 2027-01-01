@@ -6,12 +6,11 @@ import path from 'node:path';
 import { createUnifiedCore } from '../lib/core.js';
 import { normalizeConfig } from '../lib/config.js';
 import { createQQModule } from '../lib/modules/qq.js';
-import { ACTIVE_MAX_MS, advState, advStateNow, evaluateWakeGate, conversationMode, recordJudgeRound, saveAdvState, judgeRateInfo } from '../lib/advanced/qq-gate.js';
+import { advState, evaluateWakeGate, replyModeFor, recordJudgeRound, saveAdvState, judgeRateInfo } from '../lib/advanced/reply-modes/index.js';
 
-// 对话模式：original（原来的模式，去掉 wait）/ always（每条新消息交给模型判断回不回）。
-// original：逐条闸门（直呼只回这一条，不再自动进 active；提问/5% 概率/手动 triggers）；qq_set_wake_config 可用（无 preSleepWait 门禁）。
-// always：每条群消息立即进判断轮（瘦身 prompt：未读+最近+判断指令）；模型回 reply → 同会话补完整增量回复；skip → 标 skipped、不注入；
-//         直呼不走判断轮直接完整回复；普通判断轮 10 分钟 10 次限流（点名不算）；reply 后 30 秒冷却；每日花费 45 元上限。
+// 对话模式：free（自由回复模式，原 always）/ conservative（保守回复模式，由 original 改造）。
+// free：普通群消息 → 判断轮；直呼 → 完整 prompt；判断轮限流；reply 30s 冷却；每日 45 元；无概率。
+// conservative：规则唤醒（@/名字/拍/引用/主人/15% 概率/历史补醒）；tokenGuard 200/5s/5-30；鱼群保护。
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function waitFor(fn, timeout = 3000) {
@@ -25,100 +24,121 @@ async function waitFor(fn, timeout = 3000) {
 
 // ---- 1. 闸门纯逻辑 ----
 {
-  const makeCore = (extra = {}) => {
-    const store = {};
+  const makeCore = (sv = {}) => {
+    const kv = new Map();
     return {
-      config: {
-        qq: { ownerQQ: '10001' },
-        advanced: { socialV2: { enabled: true, ...extra, fishGuard: { enabled: false } } },
-      },
+      config: normalizeConfig({ qq: { ownerQQ: '10001' }, advanced: { socialV2: sv } }),
       budget: { usage: () => ({ cost: 0 }) },
       state: {
-        kvGet: (key, fallback) => (key.startsWith('qq:adv:') ? (store[key.slice('qq:adv:'.length)] ?? fallback) : fallback),
-        kvSet: (key, value) => { if (key.startsWith('qq:adv:')) store[key.slice('qq:adv:'.length)] = value; },
+        kvGet: (k, d) => (kv.has(k) ? kv.get(k) : d),
+        kvSet: (k, v) => { kv.set(k, v); },
         listInboxByKey: () => [],
       },
+      _kv: kv,
     };
   };
   const key = 'group:20001';
   const t0 = 1_000_000;
 
-  // original：diving 下普通消息不唤醒；@ 只叫醒这一条，不再自动进入 10 分钟 active
-  const core = makeCore({ wake: { defaultMode: 'diving', recommendedQuestion: false, recommendedProbability: 0 } });
-  const diving = evaluateWakeGate(core, key, {}, { text: '普通群聊消息' }, { now: t0 });
+  // 保守：概率 0 时普通消息不醒；@ 只叫醒这一条，不再自动进 active
+  const cons = makeCore({ conversation: { mode: 'conservative' }, conservative: { probability: 0, fishGuard: { enabled: false }, tokenGuardEnabled: false } });
+  assert.equal(replyModeFor(cons, key), 'conservative');
+  const diving = evaluateWakeGate(cons, key, {}, { text: '普通群聊消息' }, { now: t0 });
   assert.equal(diving.wake, false);
   assert.equal(diving.reason, 'diving');
-  const at = evaluateWakeGate(core, key, {}, { text: '@机器人', atSelf: true }, { now: t0 });
+  const at = evaluateWakeGate(cons, key, {}, { text: '@机器人', atSelf: true }, { now: t0 });
   assert.equal(at.wake, true);
   assert.equal(at.reason, 'atMention');
-  const afterAt = evaluateWakeGate(core, key, {}, { text: '普通群聊消息' }, { now: t0 + 1000 });
+  const afterAt = evaluateWakeGate(cons, key, {}, { text: '普通群聊消息' }, { now: t0 + 1000 });
   assert.equal(afterAt.wake, false, 'direct wake no longer enters a 10-minute active window');
   assert.equal(afterAt.reason, 'diving');
-  // 5% 概率搭话：同一条消息重试结果稳定，且 5% 下偶尔命中、大多数不中
-  const coreProb = makeCore({ wake: { defaultMode: 'diving', recommendedQuestion: false, recommendedProbability: 0.05 } });
+
+  // 保守：15% 概率（同一条消息重试稳定；抽样有中有不中）
+  const consProb = makeCore({ conversation: { mode: 'conservative' }, conservative: { probability: 0.15, fishGuard: { enabled: false }, tokenGuardEnabled: false } });
   let probHits = 0;
   for (let i = 0; i < 200; i += 1) {
-    const r = evaluateWakeGate(coreProb, key, { id: 5000 + i }, { text: `普通群聊消息 ${i}` }, { now: t0 });
+    const r = evaluateWakeGate(consProb, key, { id: 5000 + i }, { text: `普通群聊消息 ${i}` }, { now: t0 });
     if (r.wake) { probHits += 1; assert.equal(r.reason, 'probability'); }
   }
-  assert.ok(probHits > 0 && probHits < 200, `5% probability should wake some but not all (got ${probHits}/200)`);
-  // 手动 active（qq_set_wake_config）仍生效，activeUntil 到期自动回潜水
-  const activeState = advState(core, key);
-  activeState.mode = 'active';
-  activeState.activeUntil = t0 + ACTIVE_MAX_MS;
-  saveAdvState(core, key, activeState);
-  const active = evaluateWakeGate(core, key, {}, { text: '普通群聊消息' }, { now: t0 + 1000 });
-  assert.equal(active.wake, true, 'manual active mode wakes non-direct group messages');
-  assert.equal(active.reason, 'active');
-  const expired = evaluateWakeGate(core, key, {}, { text: '普通群聊消息' }, { now: t0 + ACTIVE_MAX_MS + 1 });
-  assert.equal(expired.wake, false);
-  assert.equal(expired.reason, 'diving');
-  const after = advState(core, key);
-  assert.equal(after.mode, 'diving');
-  assert.equal(after.activeUntil, 0);
-  assert.equal(advStateNow(core, key, t0 + 5).mode, 'diving');
+  assert.ok(probHits > 0 && probHits < 200, `15% probability should wake some but not all (got ${probHits}/200)`);
 
-  // always：直呼立即；非直呼立即进判断轮（reason=judge，无窗口、不重试等待）
-  const coreA = makeCore({ conversation: { mode: 'always', mergeWindowMs: 25000 }, wake: { recommendedQuestion: false, recommendedProbability: 0, recommendedKeywords: [] }, tokenGuard: { enabled: false, maxDailyCostCNY: 45 } });
-  assert.equal(conversationMode(coreA), 'always');
-  const direct = evaluateWakeGate(coreA, key, {}, { text: '@机器人', atSelf: true }, { now: t0 });
-  assert.equal(direct.wake, true);
-  assert.equal(direct.direct, true);
-  const judge = evaluateWakeGate(coreA, key, {}, { text: '普通聊天' }, { now: t0 });
-  assert.equal(judge.wake, true, 'always non-direct goes to judge round immediately (no merge window)');
+  // 保守：主人说话就叫醒（ownerWake），可关
+  const ownerHit = evaluateWakeGate(cons, key, {}, { text: '在吗', raw: { user_id: '10001' } }, { now: t0 });
+  assert.equal(ownerHit.wake, true);
+  assert.equal(ownerHit.reason, 'owner');
+  assert.equal(ownerHit.direct, true);
+  const consNoOwner = makeCore({ conversation: { mode: 'conservative' }, conservative: { probability: 0, ownerWake: false, fishGuard: { enabled: false }, tokenGuardEnabled: false } });
+  assert.equal(evaluateWakeGate(consNoOwner, key, {}, { text: '在吗', raw: { user_id: '10001' } }, { now: t0 }).wake, false);
+
+  // 保守：关键词 / 提问不再唤醒
+  assert.equal(evaluateWakeGate(cons, key, {}, { text: '白米在吗？' }, { now: t0 }).wake, false);
+
+  // 自由：非直呼 → 判断轮；直呼 → 完整 prompt
+  const free = makeCore({ conversation: { mode: 'free' }, free: { fishGuard: { enabled: false }, keywords: ['白米'] } });
+  assert.equal(replyModeFor(free, key), 'free');
+  const judge = evaluateWakeGate(free, key, {}, { text: '普通聊天' }, { now: t0 });
+  assert.equal(judge.wake, true);
   assert.equal(judge.reason, 'judge');
   assert.equal(judge.direct, false);
+  const direct = evaluateWakeGate(free, key, {}, { text: '@机器人', atSelf: true }, { now: t0 });
+  assert.equal(direct.wake, true);
+  assert.equal(direct.reason, 'atMention');
+  assert.equal(direct.direct, true);
+  // 自由：关键词是直呼
+  const kwHit = evaluateWakeGate(free, key, {}, { text: '白米在吗' }, { now: t0 });
+  assert.equal(kwHit.wake, true);
+  assert.equal(kwHit.direct, true);
 
-  // 普通判断轮 10 分钟 10 次：第 11 次被限流（retryable，点名不算、仍可唤醒）
-  for (let i = 0; i < 10; i += 1) recordJudgeRound(coreA, key, t0 + i * 1000);
-  assert.equal(judgeRateInfo(coreA, key, t0 + 9000).used, 10);
-  const blocked = evaluateWakeGate(coreA, key, {}, { text: '普通聊天' }, { now: t0 + 9000 });
+  // 自由：判断轮 10 分钟 10 次限流；第 11 次被拦（可重试）；直呼不算；10 分钟后恢复
+  for (let i = 0; i < 10; i += 1) recordJudgeRound(free, key, t0 + i * 1000);
+  assert.equal(judgeRateInfo(free, key, t0 + 9000).used, 10);
+  const blocked = evaluateWakeGate(free, key, {}, { text: '普通聊天' }, { now: t0 + 9000 });
   assert.equal(blocked.wake, false);
   assert.equal(blocked.reason, 'judgeRate');
   assert.equal(blocked.retryable, true);
   assert.ok(blocked.retryAfterMs > 0);
-  const stillDirect = evaluateWakeGate(coreA, key, {}, { text: '@机器人', atSelf: true }, { now: t0 + 9000 });
+  const stillDirect = evaluateWakeGate(free, key, {}, { text: '@机器人', atSelf: true }, { now: t0 + 9000 });
   assert.equal(stillDirect.wake, true, 'direct wakes are not limited by judge rate');
-  // 10 分钟后窗口滑出恢复
-  const recovered = evaluateWakeGate(coreA, key, {}, { text: '普通聊天' }, { now: t0 + 10 * 60 * 1000 + 5000 });
+  const recovered = evaluateWakeGate(free, key, {}, { text: '普通聊天' }, { now: t0 + 10 * 60 * 1000 + 5000 });
   assert.equal(recovered.wake, true);
 
-  // reply 后 30 秒冷却：普通消息被拦（retryable），点名不受限
-  const st = advState(coreA, key);
-  st.replyCooldownUntil = t0 + 30000;
-  saveAdvState(coreA, key, st);
-  const cooling = evaluateWakeGate(coreA, key, {}, { text: '普通聊天' }, { now: t0 + 5000 });
+  // 自由：reply 后 30 秒冷却（普通消息被拦，直呼不受限）
+  const fst = advState(free, key);
+  fst.replyCooldownUntil = t0 + 30000;
+  saveAdvState(free, key, fst);
+  const cooling = evaluateWakeGate(free, key, {}, { text: '普通聊天' }, { now: t0 + 5000 });
   assert.equal(cooling.wake, false);
   assert.equal(cooling.reason, 'replyCooldown');
   assert.equal(cooling.retryable, true);
-  const directCooling = evaluateWakeGate(coreA, key, {}, { text: '@机器人', atSelf: true }, { now: t0 + 5000 });
+  const directCooling = evaluateWakeGate(free, key, {}, { text: '@机器人', atSelf: true }, { now: t0 + 5000 });
   assert.equal(directCooling.wake, true);
-  // 每日花费上限 45 元：超了普通/直呼都拦（dailyCost）
-  const coreCost = makeCore({ conversation: { mode: 'always' }, wake: { recommendedQuestion: false, recommendedProbability: 0, recommendedKeywords: [] }, tokenGuard: { enabled: false, maxDailyCostCNY: 45 } });
-  coreCost.budget = { usage: () => ({ cost: 46 }) };
-  const overCost = evaluateWakeGate(coreCost, key, {}, { text: '普通聊天' }, { now: t0 });
+
+  // 自由：每日花费上限 45 元（超了普通消息被拦 dailyCost）
+  const costCore = makeCore({ conversation: { mode: 'free' }, free: { dailyCostCNY: 45, fishGuard: { enabled: false } } });
+  costCore.budget = { usage: () => ({ cost: 46 }) };
+  const overCost = evaluateWakeGate(costCore, key, {}, { text: '普通聊天' }, { now: t0 });
   assert.equal(overCost.wake, false);
   assert.equal(overCost.reason, 'dailyCost');
+
+  // 路由：perGroup 覆盖 → 全局默认 → 私聊跟默认；旧值 always/original 兼容
+  const routed = makeCore({ conversation: { mode: 'conservative', perGroup: { 20001: 'free', 20002: 'conservative' } }, conservative: { probability: 0, fishGuard: { enabled: false }, tokenGuardEnabled: false }, free: { fishGuard: { enabled: false } } });
+  assert.equal(replyModeFor(routed, 'group:20001'), 'free');
+  assert.equal(replyModeFor(routed, 'group:20002'), 'conservative');
+  assert.equal(replyModeFor(routed, 'group:20003'), 'conservative');
+  assert.equal(replyModeFor(routed, 'private:1'), 'conservative');
+  assert.equal(replyModeFor(makeCore({ conversation: { mode: 'always' } }), key), 'free', 'legacy always → free');
+  assert.equal(replyModeFor(makeCore({ conversation: { mode: 'original' } }), key), 'conservative', 'legacy original → conservative');
+
+  // 隔离：两套 state key 分开；free 的限流不影响 conservative
+  const iso = makeCore({ conversation: { mode: 'free' }, free: { fishGuard: { enabled: false } }, conservative: { probability: 0, fishGuard: { enabled: false }, tokenGuardEnabled: false } });
+  recordJudgeRound(iso, key, t0);
+  assert.ok(iso._kv.has(`qq:free:${key}`), 'free state lives in qq:free:<key>');
+  assert.equal(iso._kv.has(`qq:conservative:${key}`), false);
+  const isoAfter = evaluateWakeGate(iso, 'group:20001', {}, { text: '普通聊天' }, { now: t0 + 1000 });
+  assert.equal(isoAfter.wake, true, 'free judge rate is per-mode (1 round of 10 used)');
+  // 切到 conservative：用自己空的状态，不被 free 的 judgeTimes 影响
+  iso.config.advanced.socialV2.conversation.mode = 'conservative';
+  assert.equal(evaluateWakeGate(iso, key, {}, { text: '普通聊天' }, { now: t0 + 1000 }).wake, false);
 }
 
 // ---- 2. 集成 ----
@@ -152,10 +172,9 @@ try {
       advanced: {
         socialV2: {
           enabled: true,
-          conversation: { mode: convMode, mergeWindowMs: 1000 },
-          wake: { defaultMode: 'diving', recommendedQuestion: false, recommendedProbability: 0, recommendedKeywords: [] },
-          tokenGuard: { enabled: false, maxDailyCostCNY: 45 },
-          fishGuard: { enabled: false },
+          conversation: { mode: convMode },
+          conservative: { probability: 0, fishGuard: { enabled: false }, tokenGuardEnabled: false },
+          free: { fishGuard: { enabled: false } },
         },
       },
     });
@@ -173,32 +192,33 @@ try {
     dsh.emit({ id: sessionId }, { type: 'turn/end', data: { turn: 1 } });
   };
 
-  // original 模式：@ 唤醒只回这一条（不再自动进 active）；qq_set_wake_config 仍可手动设 active/diving
+  // conservative 模式：@ 唤醒 → 完整 prompt；没有 qq_set_wake_config / wait 工具；状态写 qq:conservative:
   {
-    const env = makeEnv('original');
+    const env = makeEnv('conservative');
     core = env.core;
     await core.start();
     assert.ok(await waitFor(() => env.tools.has('qq_read')), 'tools should register');
     env.qq._testing.onSnowEvent(groupEvent(9100, [{ type: 'at', data: { qq: '999' } }, { type: 'text', data: { text: ' 在吗' } }]));
-    assert.ok(await waitFor(() => env.fakeDsh.prompts.length === 1), 'atMention should wake in original mode');
-    const afterAt = advState(core, 'group:2001');
-    assert.notEqual(afterAt.mode, 'active', 'direct wake no longer enters active in original mode');
-    assert.equal(afterAt.activeUntil, 0);
-    const sessionId = env.fakeDsh.prompts[0].sessionId;
-    const raw = await env.tools.get('qq_control').execute({ method: 'qq_set_wake_config', mode: 'diving' }, { agent: { id: sessionId } });
-    assert.ok(JSON.parse(raw).ok, 'qq_set_wake_config diving works without wait gate');
-    assert.equal(advState(core, 'group:2001').mode, 'diving');
-    const rawActive = await env.tools.get('qq_control').execute({ method: 'qq_set_wake_config', mode: 'active' }, { agent: { id: sessionId } });
-    assert.ok(JSON.parse(rawActive).ok, 'manual qq_set_wake_config(active) still works');
-    assert.ok(advState(core, 'group:2001').activeUntil > Date.now(), 'manual active keeps the 10-minute cap');
+    assert.ok(await waitFor(() => env.fakeDsh.prompts.length === 1), 'atMention should wake in conservative mode');
+    const p = String(env.fakeDsh.prompts[0].text);
+    assert.ok(!p.includes('【判断】'), 'conservative does not use judge prompt');
+    assert.ok(p.includes('【安静收尾】'));
+    assert.ok(!p.includes('【活跃期】'));
+    assert.ok(!p.includes('qq_set_wake_config'), 'no wake-config hint in conservative prompt');
+    const st = advState(core, 'group:2001');
+    assert.equal(st.wakeTimes.length, 1);
+    // qq_set_wake_config 已删除
+    let wcErr = null;
+    try { await env.tools.get('qq_control').execute({ method: 'qq_set_wake_config', mode: 'diving' }, { agent: { id: env.fakeDsh.prompts[0].sessionId } }); } catch (e) { wcErr = e; }
+    assert.ok(wcErr && /未知 method/.test(String(wcErr.message)), 'qq_set_wake_config is gone');
     // wait 工具不存在
-    await assert.rejects(() => env.tools.get('qq_read').execute({ method: 'qq_wait_for_messages', timeoutMs: 5000 }, { agent: { id: sessionId } }), /未知 method/);
+    await assert.rejects(() => env.tools.get('qq_read').execute({ method: 'qq_wait_for_messages', timeoutMs: 5000 }, { agent: { id: env.fakeDsh.prompts[0].sessionId } }), /未知 method/);
     await core.stop(); core = null;
   }
 
-  // always 模式：普通消息 → 立即判断轮（瘦身 prompt）；skip → 标 skipped、不注入、不回复；reply → 补完整增量
+  // free 模式：普通消息 → 立即判断轮（瘦身 prompt）；skip → 标 skipped、不注入、不回复；reply → 补完整增量
   {
-    const env = makeEnv('always');
+    const env = makeEnv('free');
     core = env.core;
     await core.start();
     assert.ok(await waitFor(() => env.tools.has('qq_read')), 'tools should register');
@@ -236,9 +256,9 @@ try {
     await core.stop(); core = null;
   }
 
-  // always 模式：直呼（@）不走判断轮，直接完整 prompt + 请回复消息
+  // free 模式：直呼（@）不走判断轮，直接完整 prompt + 请回复消息
   {
-    const env = makeEnv('always');
+    const env = makeEnv('free');
     core = env.core;
     await core.start();
     assert.ok(await waitFor(() => env.tools.has('qq_read')), 'tools should register');
@@ -247,10 +267,10 @@ try {
     const p = String(env.fakeDsh.prompts[0].text);
     assert.ok(p.includes('请回复消息'), 'direct prompt says please reply');
     assert.ok(!p.includes('【判断】'), 'direct skips judge round');
-    // qq_set_wake_config 在 always 模式报错
+    // qq_set_wake_config 已删除
     let wakeErr = null;
     try { await env.tools.get('qq_control').execute({ method: 'qq_set_wake_config', mode: 'diving' }, { agent: { id: env.fakeDsh.prompts[0].sessionId } }); } catch (e) { wakeErr = e; }
-    assert.ok(wakeErr && /always/.test(String(wakeErr.message)), 'qq_set_wake_config must be rejected in always mode');
+    assert.ok(wakeErr && /未知 method/.test(String(wakeErr.message)), 'qq_set_wake_config is gone');
     await core.stop(); core = null;
   }
 

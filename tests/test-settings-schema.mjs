@@ -28,7 +28,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'surfcore-unified-settings-'))
 try {
   assert.equal(SETTINGS_TABS.length, 14);
   assert.deepEqual(SETTINGS_TABS.map((t) => t.id), ['overview', 'model', 'characters', 'qq', 'voice', 'pet', 'bili', 'tokens', 'watch', 'memory', 'all-params', 'diag', 'diary', 'doubao']);
-  assert.equal(SETTINGS_FIELDS.length, 360, 'settings schema should keep all currently-effective settings');
+  assert.equal(SETTINGS_FIELDS.length, 399, 'settings schema should keep all currently-effective settings');
   assert.equal(new Set(SETTINGS_FIELDS.map((f) => f.path)).size, SETTINGS_FIELDS.length, 'settings paths must be unique');
   const doubaoField = SETTINGS_FIELDS.find((f) => f.path === 'advanced.doubaoChat.enabled');
   assert.ok(SETTINGS_FIELDS.some((f) => f.path === 'advanced.doubaoChat.memoryAsPrivate'), 'doubao memoryAsPrivate setting should exist');
@@ -81,9 +81,13 @@ try {
   for (const restored of ['budget.biliCny', 'budget.otherCny', 'budget.totalTokens', 'budget.qqTokens', 'budget.biliTokens', 'budget.otherTokens']) {
     assert.ok(SETTINGS_FIELDS.some((f) => f.path === restored), `budget setting should exist: ${restored}`);
   }
-  for (const restored of ['advanced.socialV2.wake.defaultMode', 'advanced.socialV2.history.enabled', 'advanced.purpose.enabled', 'advanced.fishGuard.enabled', 'advanced.vectorMemory.enabled', 'advanced.alignment.enabled', 'biliConfig.night.skipChance', 'biliConfig.limits.daily', 'biliConfig.preferences.like', 'advanced.biliBridge.share.enabled', 'advanced.updates.enabled']) {
+  for (const restored of ['advanced.socialV2.conservative.ownerWake', 'advanced.socialV2.free.judgeWindowMs', 'advanced.socialV2.conservative.fishGuard.enabled', 'advanced.socialV2.history.enabled', 'advanced.purpose.enabled', 'advanced.vectorMemory.enabled', 'advanced.alignment.enabled', 'biliConfig.night.skipChance', 'biliConfig.limits.daily', 'biliConfig.preferences.like', 'advanced.biliBridge.share.enabled', 'advanced.updates.enabled']) {
     assert.ok(SETTINGS_FIELDS.some((f) => f.path === restored), `restored setting should exist: ${restored}`);
   }
+  assert.ok(SETTINGS_FIELDS.some((f) => f.path === 'advanced.socialV2.conversation.perGroup'), 'per-group reply mode setting should exist');
+  assert.ok(SETTINGS_FIELDS.some((f) => f.path === 'advanced.socialV2.free.keywords'), 'free mode keywords setting should exist');
+  assert.ok(!SETTINGS_FIELDS.some((f) => f.path.startsWith('advanced.socialV2.wake.') && f.path !== 'advanced.socialV2.wake.backlogMaxSessions'), 'old shared wake fields should be gone');
+  assert.ok(!SETTINGS_FIELDS.some((f) => f.path.startsWith('advanced.socialV2.tokenGuard.')), 'old shared tokenGuard fields should be gone');
   assert.ok(SETTINGS_TABS.find((t) => t.id === 'qq').advanced.length > 0, 'module tab should have advanced groups');
   assert.ok(LEGACY_NOT_MIGRATED.length >= 3);
 
@@ -122,7 +126,12 @@ try {
 
   const advRes = await request(api, 'POST', '/dsh-surfcore-unified/api/settings', {
     advanced: {
-      socialV2: { wake: { defaultMode: 'active', recommendedKeywords: ['白米', '鲸鱼'], recommendedProbability: '0.2' }, pendingTimeoutMs: 1800000, recoveryMaxAgeMs: 43200000 },
+      socialV2: {
+        conservative: { probability: '0.2', maxWakesPerDay: '123', ownerWake: false },
+        free: { judgeMaxPerWindow: '7', keywords: ['白米', '鲸鱼'] },
+        conversation: { mode: 'free', perGroup: { 123456789: 'conservative' } },
+        pendingTimeoutMs: 1800000, recoveryMaxAgeMs: 43200000,
+      },
       purpose: { enabled: true },
       boredom: { enabled: true, dailyMax: '8', idleThresholdMs: 600000 },
       vectorMemory: { enabled: true, topK: '6' },
@@ -131,9 +140,13 @@ try {
     biliConfig: { night: { skipChance: '0.25', maxVideos: '4' }, limits: { daily: '40' }, preferences: { like: ['x', 'y'] } },
   });
   assert.equal(advRes.status, 200, JSON.stringify(advRes.body));
-  assert.equal(core.config.advanced.socialV2.wake.defaultMode, 'active');
-  assert.deepEqual(core.config.advanced.socialV2.wake.recommendedKeywords, ['白米', '鲸鱼']);
-  assert.equal(core.config.advanced.socialV2.wake.recommendedProbability, 0.2);
+  assert.equal(core.config.advanced.socialV2.conservative.probability, 0.2);
+  assert.equal(core.config.advanced.socialV2.conservative.maxWakesPerDay, 123);
+  assert.equal(core.config.advanced.socialV2.conservative.ownerWake, false);
+  assert.equal(core.config.advanced.socialV2.free.judgeMaxPerWindow, 7);
+  assert.deepEqual(core.config.advanced.socialV2.free.keywords, ['白米', '鲸鱼']);
+  assert.equal(core.config.advanced.socialV2.conversation.mode, 'free');
+  assert.deepEqual(core.config.advanced.socialV2.conversation.perGroup, { 123456789: 'conservative' });
   assert.equal(core.config.advanced.socialV2.pendingTimeoutMs, 1800000);
   assert.equal(core.config.advanced.socialV2.recoveryMaxAgeMs, 43200000);
   assert.equal(core.config.advanced.purpose.dailyMax, undefined, 'removed purpose.dailyMax should be dropped');
@@ -149,8 +162,12 @@ try {
   assert.equal(bili2.limits.daily, 40);
   assert.deepEqual(bili2.preferences.like, ['x', 'y']);
 
-  const badAdv = await request(api, 'POST', '/dsh-surfcore-unified/api/settings', { advanced: { socialV2: { wake: { recommendedProbability: 2 } } } });
+  const badAdv = await request(api, 'POST', '/dsh-surfcore-unified/api/settings', { advanced: { socialV2: { conservative: { probability: 2 } } } });
   assert.equal(badAdv.status, 400);
+  const badGroup = await request(api, 'POST', '/dsh-surfcore-unified/api/settings', { advanced: { socialV2: { conversation: { perGroup: { abc: 'free' } } } } });
+  assert.equal(badGroup.status, 400, 'perGroup with a non-numeric group id must be rejected');
+  const badGroupMode = await request(api, 'POST', '/dsh-surfcore-unified/api/settings', { advanced: { socialV2: { conversation: { perGroup: { 12345: 'weird' } } } } });
+  assert.equal(badGroupMode.status, 400, 'perGroup with an unknown mode must be rejected');
 
   // 连接配置变化时自动重连（即使有进行中的 QQ 轮次）；普通设置不重连。
   let loadedWs = core.config.qq.wsUrl;
