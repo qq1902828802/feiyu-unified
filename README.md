@@ -30,18 +30,18 @@
 
 ### 下载
 
-- Release：https://github.com/qq1902828802/feiyu-unified/releases/tag/v0.1.1
+- Release：https://github.com/qq1902828802/feiyu-unified/releases/tag/v0.1.2
 - Release 附件：
-  - `SurfCore-main-v0.1.1.zip`（主包，约 821 MB）
+  - `SurfCore-main-v0.1.2.zip`（主包，约 821 MB）
   - `SurfCore-baimi-data-pack.zip`（白米数据整包，约 12 MB，AES-256 加密）
-  - `SurfCore-docs-v0.1.1.zip`（使用说明 / 插件介绍 / 内容清单，约 16 KB）
+  - `SurfCore-docs-v0.1.2.zip`（使用说明 / 插件介绍 / 内容清单，约 16 KB）
 - 注意：仓库已公开；数据整包为加密文件，含个人角色/记忆/日记等，请勿二次分发或公开密码。
 
 ### 安装包内容
 
 安装包分两部分（放在 Release 附件里，不在 git 仓库内）：
 
-- **主包**：`SurfCore-main-v0.1.1.zip`
+- **主包**：`SurfCore-main-v0.1.2.zip`
   （插件 + 默认数据模板 + 当前音色权重 + qq-ai-sing + 配方 + 安装/导入/卸载脚本 + 三份文档）
 - **数据整包**（可选）：`SurfCore-baimi-data-pack.zip`（大肥鱼白米数据包）
   （AES-256 加密，导入时输入密码）
@@ -58,13 +58,13 @@
 
 安装程序会自动检测 SnowLuma、豆包、语音/唱歌运行时、Python、Ollama、ffmpeg 的路径；找不到时交互安装会提示输入，留空跳过（`-Yes` 无人值守只自动探测）。
 
-手动安装、第三方软件不在默认位置、语音/唱歌运行时配方等详见 Release 的 `SurfCore-docs-v0.1.1.zip` 内的 `使用说明.txt` 与主包内的 `docs/recipes/`。
+手动安装、第三方软件不在默认位置、语音/唱歌运行时配方等详见 Release 的 `SurfCore-docs-v0.1.2.zip` 内的 `使用说明.txt` 与主包内的 `docs/recipes/`。
 
 ## 换电脑恢复
 
 新电脑装好 DSH 并配置好模型连接后，把本仓库网址 + 数据整包密码交给 AI，让它按下面步骤做即可：
 
-1. 从 Release 下载 `SurfCore-main-v0.1.1.zip` 和 `SurfCore-baimi-data-pack.zip`，解压主包到程序目录（如 `%USERPROFILE%\.dsh\surfcore-unified-app`），数据包 zip 放同目录；
+1. 从 Release 下载 `SurfCore-main-v0.1.2.zip` 和 `SurfCore-baimi-data-pack.zip`，解压主包到程序目录（如 `%USERPROFILE%\.dsh\surfcore-unified-app`），数据包 zip 放同目录；
 2. 在解压目录运行 `安装.ps1`（或 `安装.bat`）安装主包：
    `安装.ps1 -ProfileDir <DSH profile> -DataDir <数据目录> -Yes`；
 3. 在同一目录运行 `导入数据整包.ps1` 导入数据整包（需要密码）：
@@ -83,7 +83,7 @@
 ├─ vendor/                                       第三方运行时依赖
 ├─ locale/                                       en.json / zh.json
 ├─ docs/                                         插件文档与配方
-├─ tests/ / eval/ / scripts/                     测试 53 项、行为评测 55 项、冒烟/导入导出脚本
+├─ tests/ / eval/ / scripts/                     测试 60 项、行为评测 55 项、冒烟/导入导出脚本
 ├─ packaging/                                    默认角色模板、说明文档、配方、overlays、安装/导入/卸载脚本
 └─ README.md / LICENSE
 ```
@@ -91,7 +91,7 @@
 ## 运行与验证
 
 ```bash
-node tests/run-all.mjs        # 插件测试（53/53）
+node tests/run-all.mjs        # 插件测试（60/60）
 node eval/run-behavior.mjs    # 行为评测（55/55）
 node scripts/smoke-test.mjs   # 本地冒烟
 node scripts/real-smoke.mjs --base http://127.0.0.1:<port> --data <dataDir>   # 真实环境冒烟（13/13）
