@@ -31,8 +31,10 @@
 ### 下载
 
 - Release：https://github.com/qq1902828802/feiyu-unified/releases/tag/v0.1.0
-- Release 附件：`SurfCore-main-v0.1.0.zip`（主包，约 821 MB）
-- 注意：数据整包含个人角色/记忆/日记等数据，**不随仓库/Release 公开**（仅本地保留）；仓库已公开。
+- Release 附件：
+  - `SurfCore-main-v0.1.0.zip`（主包，约 821 MB）
+  - `SurfCore-baimi-data-pack.zip`（白米数据整包，约 15 MB，AES-256 加密，密码请向作者获取）
+- 注意：仓库已公开；数据整包为加密文件，含个人角色/记忆/日记等，请勿二次分发或公开密码。
 
 ### 安装包内容
 
@@ -40,8 +42,8 @@
 
 - **主包**：`SurfCore一体版-主包-v0.1.0.zip` / Release 附件 `SurfCore-main-v0.1.0.zip`
   （插件 + 默认数据模板 + 当前音色权重 + qq-ai-sing + 配方）
-- **数据整包**（可选）：`大肥鱼白米数据包.zip`（AES-256 加密，导入时输入密码；密码请向作者获取；
-  不随仓库/Release 公开，仅本地保留）
+- **数据整包**（可选）：`大肥鱼白米数据包.zip` / Release 附件 `SurfCore-baimi-data-pack.zip`
+  （AES-256 加密，导入时输入密码；密码请向作者获取）
 
 ### 一键安装
 
@@ -56,6 +58,20 @@
 安装程序会自动检测 SnowLuma、豆包、语音/唱歌运行时、Python、Ollama、ffmpeg 的路径；找不到时交互安装会提示输入，留空跳过（`-Yes` 无人值守只自动探测）。
 
 手动安装、第三方软件不在默认位置、语音/唱歌运行时配方等详见安装包内的 `使用说明.txt` 与 `docs/recipes/`。
+
+## 换电脑恢复
+
+新电脑装好 DSH 并配置好模型连接后，把本仓库网址 + 数据整包密码交给 AI，让它按下面步骤做即可：
+
+1. 从 Release 下载 `SurfCore-main-v0.1.0.zip` 和 `SurfCore-baimi-data-pack.zip`；
+2. 用仓库 `packaging/安装.ps1`（或成品目录里的 `安装.bat`）安装主包：
+   `安装.ps1 -MainPack <主包zip> -ProfileDir <DSH profile> -DataDir <数据目录> -Yes`；
+3. 用 `packaging/导入数据整包.ps1` 导入数据整包（需要密码）：
+   `导入数据整包.ps1 -DataPack <数据包zip> -DataDir <数据目录> -AppDir <程序目录> -Password <密码> -Yes`，
+   导入后当前角色切到白米，默认角色大肥鱼保留；
+4. 按 `使用说明.txt` 配置模型（7 个目标）、QQ（SnowLuma 地址/token/白名单/主人 QQ）、B站、豆包、语音/唱歌运行时。
+
+仍需手动准备：DSH 模型连接/API key、SnowLuma 安装与 QQ 扫码登录、B站 cookie、豆包桌面客户端、语音/唱歌运行时（GPU/Python/ffmpeg）、Ollama（可选）。
 
 ## 仓库结构
 
