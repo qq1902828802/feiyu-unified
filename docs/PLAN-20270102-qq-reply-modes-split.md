@@ -290,6 +290,8 @@ QQ 页从上到下三张卡片（client.js 自定义卡片，样式用现有 `sc
 
 实现提示：两张模式参数卡片直接复用 schema 的 field 定义 + 现有 `fieldRow()` 渲染（保证和设置页其它项一致）；在 `schemaTabView` 里把这两个组从「高级设置」折叠区拿出来，固定渲染成卡片（简易/高级模式都显示）。旧的「对话模式」schema 组（只有 mode 一个字段）被卡片取代。
 
+**卡片 2 / 3 里是真正可编辑的设置控件**（不是只读展示）：switch 开关、number 数字输入框、list 关键词输入、textarea 等，和设置页其它字段一样可改；改完点页面统一「保存配置」生效（写入 `advanced.socialV2.free.*` / `advanced.socialV2.conservative.*`）。
+
 ## 九、代码拆分落点（拟）
 
 | 文件 | 内容 |
