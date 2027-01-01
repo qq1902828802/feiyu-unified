@@ -1,7 +1,7 @@
-# 执行更新方案（通用）
+# 打包发布流程（更新方案）
 
 > 目标：每次发新版，按本方案一条命令打包，产物和当前 Release 完全一致，可直接上传 GitHub。
-> 以后只要对 AI 说「按执行更新方案打包 vX.Y.Z 并上传」即可。
+> 以后只要对 AI 说「按 docs/RELEASE.md 打包发布 vX.Y.Z 并上传」即可。
 
 ## 一、产物（和当前 Release 一致）
 
@@ -95,6 +95,6 @@ node scripts/publish-release.mjs --dir "D:\下载\_release" --version 0.1.1
 
 ## 七、以后对 AI 的说法
 
-> 按 `docs/执行更新方案.md` 的执行更新方案，打包 v0.1.2 并上传 GitHub。
+> 按 `docs/RELEASE.md` 的打包发布流程，打包 v0.1.2 并上传 GitHub。
 
 AI 会：跑测试 → 打包到输出目录 → `git commit/push` → `publish-release.mjs` 上传 → 汇报 Release 链接和附件。
