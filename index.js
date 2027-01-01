@@ -33,7 +33,9 @@ export function apply(ctx, config = {}) {
   });
   ctx.effect(() => () => {
     for (const dispose of disposers) { try { dispose(); } catch {} }
-    void core.stop().catch(() => {});
+    // 返回 Promise：DSH 卸载/重载插件时会等 core.stop()（各模块 dispose，含 voice 的 stopEngine）完成再加载新实例，
+    // 避免旧实例的 stopEngine 与新实例的 startEngine 重叠（会把刚拉起的 voxd 杀掉，voice 卡 pending）。
+    return core.stop().catch(() => {});
   });
   return core;
 }
