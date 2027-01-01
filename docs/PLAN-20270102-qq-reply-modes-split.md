@@ -189,3 +189,42 @@
 - JSON 映射字段（设置页填 `{"985692982":"conservative"}`）
 - QQ 会话卡里每群一个下拉
 - 两者都要
+
+## 五、用户已拍板（2027-01-02）
+
+- **保守回复模式的唤醒规则（只保留这 6 条）**：
+  1. @ 我
+  2. 叫名字
+  3. 拍一拍
+  4. 引用回复我
+  5. 5% 概率随机
+  6. 历史漏消息补醒
+  - **不要**：命中唤醒关键词、普通提问（?/吗/呢）、模型手动 triggers、模型手动 active。
+  - 连带：conservative 不再读 recommendedKeywords / recommendedQuestion；不用 triggers / active / sleepUntil 状态；`qq_set_wake_config` 在 conservative 里没有意义（去掉）；【活跃期】【潜水 / 唤醒建议】提示词去掉。
+- **自由回复模式参数**：独立一套、可调（判断轮窗口/次数、reply 冷却、每日费用、直呼/关键词）。
+- **按群设置**：设置页 JSON 映射 + QQ 会话卡每群下拉。
+- **保守模式的限额**：用户选择「我要改」→ 待用户给出要改的项和值（见下节）。
+
+## 六、待确认（保守模式的限额）
+
+当前值（用户说要改，等具体数字）：
+
+| 项 | 当前 |
+|---|---|
+| tokenGuard.enabled | 开 |
+| maxWakesPerDay（单会话每天最多醒） | 800 |
+| privateMaxWakesPerDay（私聊每天最多醒） | 240 |
+| minWakeGapMs（两次苏醒最小间隔） | 0 |
+| directBypassGap（直呼绕过最小间隔） | 开 |
+| directBypassDay（直呼绕过每日上限） | 开 |
+| maxWakePerMinute / maxWakePerHour | 5 / 100 |
+| maxDailyCostCNY（每日费用上限） | 45 元 |
+| perGroupEnabled / perGroupDailyCostCNY | 关 / 0 |
+| maxOutboundPerTurn（每次醒来最多发） | 0（不限） |
+| noActionLimit（无动作上限） | 3 |
+| closure.cooldownMs（收尾后冷却） | 1200000（20 分钟） |
+| localFilterEnabled（本地唤醒判断） | 关（dry-run 开、拦垃圾 开、刚回过 0、频率窗口 0） |
+| fishGuard.enabled（鱼群保护） | 关 |
+| ignoreSpamCommands（忽略 # 刷屏指令） | 开 |
+
+等用户逐项说要改什么（改哪几项、改成多少）。
