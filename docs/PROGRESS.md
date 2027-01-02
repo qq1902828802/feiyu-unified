@@ -1955,3 +1955,10 @@
 - `lib/settings-schema.js`：`conservative.keywords`（list，label「直呼关键词」，hint 同 free）加在保守参数卡「引用回复（直呼）」下方；四个直呼开关补上同款 hint；字段数 399→400。
 - 测试：新增 `tests/test-qq-conservative-direct.mjs`（默认值 / schema、字符串归一、首次从 free 复制且独立、关键词闸门：中文 / 短 ASCII 词边界 / 长词 / 大小写 / free 关键词不唤醒保守；mustReply 提示词；集成：关键词直呼 → 完整 prompt 带「请回复消息」）；`test-settings-schema` 399→400。run-all **62/62**、eval **55/55**、smoke OK。
 - 线上：pending==0 后 plugin disable→enable；qq ready connected pending 0、voice ready gsv ok；live config 的 conservative.keywords 已从 free 复制为同一份 18 个词，并 POST `/api/settings` 持久化到 config.json（18 词）；schema 返回 conservative.keywords（400 字段）；无头 Edge 实测「保守回复模式参数」卡出现「直呼关键词」输入框（18 个词）+ 四个直呼开关 hint。
+
+### 排查：保守模式「主人说话就叫醒」没回应（2027-01-02 14:10）
+- 用户问：这条设置生效吗？为什么在群里说话没回应？这条设置记录了主人是谁吗？
+- 核查：`conservative.ownerWake=true`、`qq.ownerQQ=846269710`、`group:1064722459 → conservative`；用当前 config + state 模拟 `evaluateWakeGate(..., raw.user_id=846269710)` → `{wake:true, reason:'owner', direct:true}`（fishGuard 开着、bypassDirectAddress=true 也能过）。规则生效。
+- 数据：state.db / SnowLuma 日志里 846269710 在保守群最后一条消息是 2027-01-02 04:41:48（当时机器人回了，outbox 664/665）；之后到 14:09 没有任何来自该 QQ 的消息（近 3h owner-like=0；06:00–06:09 的 325 条群消息都是别人）。另一群 985692982 是 free 模式且最近无消息。→ 这条群消息没有进到 bot（换 QQ 号 / 换群 / SnowLuma 没收到）。
+- 「主人说话就叫醒」只是开关，不记录主人是谁：主人 QQ 读的是 `qq.ownerQQ`（「管理员与白名单」→「主人 QQ」）。
+- UI 文案：qq.ownerQQ hint 改为「…保守模式「主人说话就叫醒」按这个号判断，也用于日记推送」；ownerWake hint 补「在「管理员与白名单」的「主人 QQ」里设置」。已 reload 验证（400 字段）。
