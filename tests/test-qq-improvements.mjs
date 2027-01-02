@@ -190,7 +190,7 @@ try {
       config: normalizeConfig({
         qq: { allowPrivate: ['1001'], ownerQQ: '1001', agentPreset: '' },
         advanced: {
-          socialV2: { proactive: { enabled: true, idleThresholdMs: 1, probability: 1 } },
+          socialV2: { conversation: { mode: 'free' }, proactive: { enabled: true, idleThresholdMs: 1, probability: 1 } },
           doubaoChat: { enabled: true },
           purpose: { enabled: false },
           boredom: { dailyMax: 8, gapMinMs: 60000, gapMaxMs: 60000, weights: { proactive: 100, purpose: 0, doubao: 0 }, quietStart: '00:00', quietEnd: '00:01' },
@@ -250,6 +250,44 @@ try {
     assert.equal(pickedTopic.freeform, false);
     assert.ok(env.qq._testing.DOUBAO_TOPICS.includes(pickedTopic.topic));
     Math.random = prevRandom;
+    await env.core.stop();
+  }
+
+  // ---- 7. 保守/静默群不触发无聊机制，也不计入 15 分钟空闲判断 ----
+  {
+    const env = makeEnv({
+      dataDir: path.join(tmp, 'boredom-scope'),
+      snow: makeSnow(),
+      config: normalizeConfig({
+        qq: { allowPrivate: ['1001'], allowGroups: ['2001', '2002', '2003'], ownerQQ: '1001', agentPreset: '' },
+        advanced: {
+          socialV2: {
+            conversation: { mode: 'free', perGroup: { 2001: 'conservative', 2002: 'silent' } },
+            proactive: { enabled: true },
+            conservative: { probability: 0, fishGuard: { enabled: false }, tokenGuardEnabled: false },
+          },
+          doubaoChat: { enabled: false },
+          purpose: { enabled: false },
+          boredom: { dailyMax: 8, gapMinMs: 60000, gapMaxMs: 60000, idleThresholdMs: 900000, weights: { proactive: 100, purpose: 0, doubao: 0 }, quietStart: '00:00', quietEnd: '00:01' },
+        },
+      }),
+    });
+    await env.core.start();
+    assert.ok(await waitFor(() => env.tools.size === 14), 'tools should register');
+    const oldAt = Date.now() - 3600000;
+    env.core.state.setConversation('group:2001', { sessionId: 'session-cons-1', preset: '', lastTurn: null, data: {} });
+    env.core.state.setConversation('group:2002', { sessionId: 'session-silent-1', preset: '', lastTurn: null, data: {} });
+    env.core.state.setConversation('group:2003', { sessionId: 'session-free-1', preset: '', lastTurn: null, data: {} });
+    env.core.state.db.prepare('UPDATE conversations SET updated_at = ? WHERE key = ?').run(oldAt, 'group:2003');
+    // free 群只有一小时前的旧消息；保守群/静默群刚聊完（时间都很新）
+    const freeOld = env.core.state.insertInbox({ dedupeKey: 'scope-free-old', key: 'group:2003', messageId: 'f0', payload: { text: '一小时前的旧消息', senderName: '群友' } });
+    env.core.state.db.prepare('UPDATE messages SET created_at = ? WHERE id = ?').run(oldAt, freeOld.id);
+    env.core.state.insertInbox({ dedupeKey: 'scope-cons-new', key: 'group:2001', messageId: 'c1', payload: { text: '保守群刚聊', senderName: '群友' } });
+    env.core.state.insertInbox({ dedupeKey: 'scope-silent-new', key: 'group:2002', messageId: 's1', payload: { text: '静默群刚聊', senderName: '群友' } });
+    assert.equal(await env.qq._testing.boredomTick(), true, 'conservative/silent activity must not block the 15-minute idle check');
+    assert.equal(env.fakeDsh.prompts.length, 1);
+    assert.equal(env.fakeDsh.prompts[0].sessionId, 'session-free-1', 'boredom target must be the free-mode conversation, not the recent conservative/silent groups');
+    assert.match(String(env.fakeDsh.prompts[0].text), /【主动搭话提醒/);
     await env.core.stop();
   }
 

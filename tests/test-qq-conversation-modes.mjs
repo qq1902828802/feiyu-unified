@@ -6,7 +6,7 @@ import path from 'node:path';
 import { createUnifiedCore } from '../lib/core.js';
 import { normalizeConfig } from '../lib/config.js';
 import { createQQModule } from '../lib/modules/qq.js';
-import { advState, evaluateWakeGate, replyModeFor, recordJudgeRound, saveAdvState, judgeRateInfo } from '../lib/advanced/reply-modes/index.js';
+import { advState, evaluateWakeGate, replyModeFor, recordJudgeRound, saveAdvState, judgeRateInfo, markWake } from '../lib/advanced/reply-modes/index.js';
 
 // 对话模式：free（自由回复模式，原 always）/ conservative（保守回复模式，由 original 改造）。
 // free：普通群消息 → 判断轮；直呼 → 完整 prompt；判断轮限流；reply 30s 冷却；每日 45 元；无概率。
@@ -73,6 +73,35 @@ async function waitFor(fn, timeout = 3000) {
   // 保守：关键词 / 提问不再唤醒
   assert.equal(evaluateWakeGate(cons, key, {}, { text: '白米在吗？' }, { now: t0 }).wake, false);
 
+  // 静默：只认直呼（@ / 名字 / 拍 / 引用 / 关键词 / 主人说话）；普通消息、概率、历史补醒都不醒
+  const silentCore = makeCore({ conversation: { mode: 'silent' }, conservative: { probability: 1, ownerWake: true, keywords: ['白米'], fishGuard: { enabled: false }, tokenGuardEnabled: false } });
+  assert.equal(replyModeFor(silentCore, key), 'silent');
+  const silentDive = evaluateWakeGate(silentCore, key, {}, { text: '普通群聊消息' }, { now: t0 });
+  assert.equal(silentDive.wake, false);
+  assert.equal(silentDive.reason, 'silent');
+  assert.equal(silentDive.retryable, false, 'silent non-direct messages are ignored, not retried');
+  assert.equal(evaluateWakeGate(silentCore, key, {}, { text: '普通群聊消息' }, { now: t0 }).wake, false, 'probability never wakes in silent mode');
+  assert.equal(evaluateWakeGate(silentCore, key, {}, { text: '普通群聊消息', history: true }, { now: t0 }).wake, false, 'history wake is off in silent mode');
+  const silentAt = evaluateWakeGate(silentCore, key, {}, { text: '@机器人', atSelf: true }, { now: t0 });
+  assert.equal(silentAt.wake, true);
+  assert.equal(silentAt.reason, 'atMention');
+  assert.equal(silentAt.direct, true);
+  assert.equal(silentAt.conversationMode, 'silent');
+  assert.equal(evaluateWakeGate(silentCore, key, {}, { text: '白米', nameMention: true }, { now: t0 }).wake, true, 'nameMention wakes in silent mode');
+  assert.equal(evaluateWakeGate(silentCore, key, {}, { text: '', pokeSelf: true }, { now: t0 }).reason, 'poke');
+  assert.equal(evaluateWakeGate(silentCore, key, {}, { text: '嗯', replyToSelf: true }, { now: t0 }).reason, 'replyToSelf');
+  assert.equal(evaluateWakeGate(silentCore, key, {}, { text: '白米在吗' }, { now: t0 }).reason, 'keyword:白米');
+  const silentOwner = evaluateWakeGate(silentCore, key, {}, { text: '在吗', raw: { user_id: '10001' } }, { now: t0 });
+  assert.equal(silentOwner.wake, true, 'owner speech counts as direct in silent mode');
+  assert.equal(silentOwner.reason, 'owner');
+  assert.equal(silentOwner.direct, true);
+  assert.equal(evaluateWakeGate(silentCore, 'private:10001', {}, { text: '在吗' }, { now: t0 }).wake, true, 'private chat is always direct');
+  const silentNoOwner = makeCore({ conversation: { mode: 'silent' }, conservative: { ownerWake: false, fishGuard: { enabled: false }, tokenGuardEnabled: false } });
+  assert.equal(evaluateWakeGate(silentNoOwner, key, {}, { text: '在吗', raw: { user_id: '10001' } }, { now: t0 }).wake, false, 'ownerWake can still be turned off');
+  markWake(silentCore, key, 'atMention', t0);
+  assert.ok(silentCore._kv.has(`qq:silent:${key}`), 'silent state lives in qq:silent:<key>');
+  assert.equal(silentCore._kv.has(`qq:conservative:${key}`), false, 'silent state is independent from conservative state');
+
   // 自由：非直呼 → 判断轮；直呼 → 完整 prompt
   const free = makeCore({ conversation: { mode: 'free' }, free: { fishGuard: { enabled: false }, keywords: ['白米'] } });
   assert.equal(replyModeFor(free, key), 'free');
@@ -121,11 +150,13 @@ async function waitFor(fn, timeout = 3000) {
   assert.equal(overCost.reason, 'dailyCost');
 
   // 路由：perGroup 覆盖 → 全局默认 → 私聊跟默认；旧值 always/original 兼容
-  const routed = makeCore({ conversation: { mode: 'conservative', perGroup: { 20001: 'free', 20002: 'conservative' } }, conservative: { probability: 0, fishGuard: { enabled: false }, tokenGuardEnabled: false }, free: { fishGuard: { enabled: false } } });
+  const routed = makeCore({ conversation: { mode: 'conservative', perGroup: { 20001: 'free', 20002: 'conservative', 20004: 'silent' } }, conservative: { probability: 0, fishGuard: { enabled: false }, tokenGuardEnabled: false }, free: { fishGuard: { enabled: false } } });
   assert.equal(replyModeFor(routed, 'group:20001'), 'free');
   assert.equal(replyModeFor(routed, 'group:20002'), 'conservative');
   assert.equal(replyModeFor(routed, 'group:20003'), 'conservative');
+  assert.equal(replyModeFor(routed, 'group:20004'), 'silent');
   assert.equal(replyModeFor(routed, 'private:1'), 'conservative');
+  assert.equal(replyModeFor(makeCore({ conversation: { mode: 'silent' } }), 'group:20005'), 'silent', 'silent can be the global default');
   assert.equal(replyModeFor(makeCore({ conversation: { mode: 'always' } }), key), 'free', 'legacy always → free');
   assert.equal(replyModeFor(makeCore({ conversation: { mode: 'original' } }), key), 'conservative', 'legacy original → conservative');
 
@@ -272,6 +303,29 @@ try {
     let wakeErr = null;
     try { await env.tools.get('qq_control').execute({ method: 'qq_set_wake_config', mode: 'diving' }, { agent: { id: env.fakeDsh.prompts[0].sessionId } }); } catch (e) { wakeErr = e; }
     assert.ok(wakeErr && /未知 method/.test(String(wakeErr.message)), 'qq_set_wake_config is gone');
+    await core.stop(); core = null;
+  }
+
+  // 静默模式：普通消息不回应（ignored）；@ 直呼才醒，prompt 带【静默模式】；状态写 qq:silent:
+  {
+    const env = makeEnv('silent');
+    core = env.core;
+    await core.start();
+    assert.ok(await waitFor(() => env.tools.has('qq_read')), 'tools should register');
+    env.qq._testing.onSnowEvent(groupEvent(9400, [{ type: 'text', data: { text: '普通聊天' } }]));
+    await sleep(300);
+    assert.equal(env.fakeDsh.prompts.length, 0, 'silent mode ignores non-direct messages');
+    const row = core.state.listInboxByKey('group:2001', 5)[0];
+    assert.equal(row.state, 'ignored');
+    assert.match(String(row.error || ''), /静默模式/);
+    env.qq._testing.onSnowEvent(groupEvent(9401, [{ type: 'at', data: { qq: '999' } }, { type: 'text', data: { text: ' 在吗' } }]));
+    assert.ok(await waitFor(() => env.fakeDsh.prompts.length === 1, 1500), 'atMention wakes in silent mode');
+    const p = String(env.fakeDsh.prompts[0].text);
+    assert.ok(p.includes('【静默模式】'), 'silent prompt section present');
+    assert.ok(p.includes('请回复消息'), 'direct prompt says please reply');
+    assert.ok(!p.includes('【判断】'), 'silent does not use judge prompt');
+    assert.equal(advState(core, 'group:2001').wakeTimes.length, 1);
+    assert.ok(core.state.kvGet('qq:silent:group:2001', null), 'silent state is stored under qq:silent:<key>');
     await core.stop(); core = null;
   }
 

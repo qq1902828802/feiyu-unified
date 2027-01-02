@@ -1393,7 +1393,7 @@ window.__ModuleLoader__.load({
           if (v === "") delete next[gid]; else next[gid] = v;
           updateField(perGroupField, next);
         };
-        const defaultLabel = mode === "free" ? "自由回复模式" : "保守回复模式";
+        const defaultLabel = mode === "free" ? "自由回复模式" : (mode === "silent" ? "静默模式" : "保守回复模式");
         return h("div", null,
           h("div", { className: "scu-card" },
             h("h4", null, "群回复模式"),
@@ -1408,7 +1408,8 @@ window.__ModuleLoader__.load({
                   h("select", { className: "scu-input", value: perGroup[gid] ?? "", onChange: (e) => setGroupMode(gid, e.target.value) },
                     h("option", { value: "" }, `跟随默认（${defaultLabel}）`),
                     h("option", { value: "free" }, "自由回复模式"),
-                    h("option", { value: "conservative" }, "保守回复模式")))))
+                    h("option", { value: "conservative" }, "保守回复模式"),
+                    h("option", { value: "silent" }, "静默模式")))))
               : h("div", { className: "scu-hint", style: { marginTop: "8px" } }, "白名单里还没有群：先到「管理员与白名单」的 QQ 群白名单里加群。")),
           simpleMode ? null : qqModeFieldsCard("自由回复模式参数", "advanced.socialV2.free.", ["advanced.socialV2.free.localFilter", "advanced.socialV2.free.fishGuard."]),
           simpleMode ? null : qqModeFieldsCard("保守回复模式参数", "advanced.socialV2.conservative.", ["advanced.socialV2.conservative.localFilter"]));

@@ -1962,3 +1962,13 @@
 - 数据：state.db / SnowLuma 日志里 846269710 在保守群最后一条消息是 2027-01-02 04:41:48（当时机器人回了，outbox 664/665）；之后到 14:09 没有任何来自该 QQ 的消息（近 3h owner-like=0；06:00–06:09 的 325 条群消息都是别人）。另一群 985692982 是 free 模式且最近无消息。→ 这条群消息没有进到 bot（换 QQ 号 / 换群 / SnowLuma 没收到）。
 - 「主人说话就叫醒」只是开关，不记录主人是谁：主人 QQ 读的是 `qq.ownerQQ`（「管理员与白名单」→「主人 QQ」）。
 - UI 文案：qq.ownerQQ hint 改为「…保守模式「主人说话就叫醒」按这个号判断，也用于日记推送」；ownerWake hint 补「在「管理员与白名单」的「主人 QQ」里设置」。已 reload 验证（400 字段）。
+
+### 静默回复模式 + 保守/静默不参与无聊机制（2027-01-02 15:08）
+- 用户要求：群回复模式加「静默模式」——只回应直呼，其他都不回应；不用做设置卡片。静默模式和保守回复模式不触发无聊机制，也不计入无聊机制的 15 分钟判断。主人说话算直呼。
+- 新增 `lib/advanced/reply-modes/silent.js`：闸门只认直呼（@ / 叫名字 / 拍一拍 / 引用回复 / 直呼关键词 / 主人说话；私聊全直呼）；不掷概率、不历史补醒、没有判断轮；直呼开关与关键词沿用 `advanced.socialV2.conservative.*`；状态 `qq:silent:<key>`；prompt 带【静默模式】。
+- `reply-modes/index.js`：注册 silent（normalizeReplyMode / REPLY_MODE_IDS / REPLY_MODE_LABELS / modeModule），新增 `isBoredomExcludedMode`。
+- `settings-schema.js` / `client.js` / `api-helpers.js`：默认回复模式与按群下拉加「静默模式」选项，perGroup 校验接受 silent。
+- `qq.js`：silent 不做历史漏消息补醒；`proactiveTick` 选目标只选 free 会话（跳过 conservative/silent），`purposeTick` 的 private:owner 非 free 就跳过。
+- `qq-boredom.js`：`boredomLastActivity` 只统计 free 会话的 messages/outbox/conversations 时间（conservative/silent 群活动不计入 15 分钟空闲判断）。
+- 测试：新增 `tests/test-qq-boredom-scope.mjs`；`test-qq-conversation-modes` 加静默闸门/路由/集成；`test-qq-improvements` 无聊夹具显式 free + 目标排除集成；`test-settings-schema` 加 silent 选项/perGroup 接受。run-all **62/63**（唯一失败是既有 docs/PROGRESS.md 脱敏检查）。
+- 线上：reload 后 9 模块 ready、体检 36/36。perGroup 未动（715548955 / 1064722459=conservative，985692982 跟默认 free）。

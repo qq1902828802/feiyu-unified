@@ -87,6 +87,8 @@ try {
   assert.ok(SETTINGS_FIELDS.some((f) => f.path === 'advanced.socialV2.conversation.perGroup'), 'per-group reply mode setting should exist');
   assert.ok(SETTINGS_FIELDS.some((f) => f.path === 'advanced.socialV2.free.keywords'), 'free mode keywords setting should exist');
   assert.ok(SETTINGS_FIELDS.some((f) => f.path === 'advanced.socialV2.conservative.keywords'), 'conservative mode keywords setting should exist');
+  const convModeField = SETTINGS_FIELDS.find((f) => f.path === 'advanced.socialV2.conversation.mode');
+  assert.ok(convModeField?.options?.some(([v]) => v === 'silent'), 'silent reply mode should be an option of conversation.mode');
   assert.ok(!SETTINGS_FIELDS.some((f) => f.path.startsWith('advanced.socialV2.wake.') && f.path !== 'advanced.socialV2.wake.backlogMaxSessions'), 'old shared wake fields should be gone');
   assert.ok(!SETTINGS_FIELDS.some((f) => f.path.startsWith('advanced.socialV2.tokenGuard.')), 'old shared tokenGuard fields should be gone');
   assert.ok(SETTINGS_TABS.find((t) => t.id === 'qq').advanced.length > 0, 'module tab should have advanced groups');
@@ -169,6 +171,9 @@ try {
   assert.equal(badGroup.status, 400, 'perGroup with a non-numeric group id must be rejected');
   const badGroupMode = await request(api, 'POST', '/dsh-surfcore-unified/api/settings', { advanced: { socialV2: { conversation: { perGroup: { 12345: 'weird' } } } } });
   assert.equal(badGroupMode.status, 400, 'perGroup with an unknown mode must be rejected');
+  const silentGroup = await request(api, 'POST', '/dsh-surfcore-unified/api/settings', { advanced: { socialV2: { conversation: { perGroup: { 12345: 'silent' } } } } });
+  assert.equal(silentGroup.status, 200, 'perGroup should accept silent mode');
+  assert.equal(core.config.advanced.socialV2.conversation.perGroup['12345'], 'silent');
 
   // 连接配置变化时自动重连（即使有进行中的 QQ 轮次）；普通设置不重连。
   let loadedWs = core.config.qq.wsUrl;
