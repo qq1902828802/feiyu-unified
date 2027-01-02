@@ -29,7 +29,7 @@ Release 附件名固定：
    - `--data`：数据目录（默认 `%USERPROFILE%\.dsh\surfcore-unified`）
    - `--sing-runtime`：唱歌运行时（默认 `D:/sing-runtime`）
    - `--qq-sing`：qq-ai-sing 仓库（默认 `<仓库>/../qq-ai-sing`）
-6. 测试：默认先跑 `node tests/run-all.mjs`（当前 60/60，含 import 完整性、路径契约与打包产物 fixture 测试）；`--skip-tests` 可跳过。
+6. 测试：默认先跑 `node tests/run-all.mjs`（当前 63/63，含 import 完整性、路径契约与打包产物 fixture 测试）；`--skip-tests` 可跳过。
 7. 确认数据包/权重等本机素材存在：
    - `D:\sing-runtime\RVC\assets\weights\klee_full.pth`
    - `D:\sing-runtime\RVC\logs\klee_full\added_IVF6549_Flat_nprobe_1_klee_full_v2.index`
@@ -43,7 +43,7 @@ cd C:\Users\你\surfcore-unified
 $env:SURFCORE_DATA_PASSWORD = '数据包密码'
 node scripts/build-portable-package.mjs `
   --out "D:\下载\_release" `
-  --version 0.1.2 `
+  --version 0.1.3 `
   --data "C:\Users\你\.dsh\surfcore-unified" `
   --sing-runtime "D:\sing-runtime" `
   --qq-sing "C:\Users\你\qq-ai-sing"
@@ -51,7 +51,7 @@ node scripts/build-portable-package.mjs `
 
 输出目录会生成上表 4 个文件；控制台会打印附件大小和下一步上传命令。
 
-**发布自检（推荐）**：`node scripts/release-check.mjs --out "D:\下载\_release" --version 0.1.2 ...`（参数同 build）会打包并自动校验：manifest 的版本/tag/commit、附件大小与 sha256、主包条目齐全（含 `plugin/src/identity-guard.js`）、主包 `plugin/package.json` 版本、模板 `state.db` 为空库且敏感串 0 命中、文档包 3 个文件。也可以 `--verify-only` 只校验已有产物。
+**发布自检（推荐）**：`node scripts/release-check.mjs --out "D:\下载\_release" --version 0.1.3 ...`（参数同 build）会打包并自动校验：manifest 的版本/tag/commit、附件大小与 sha256、主包条目齐全（含 `plugin/src/identity-guard.js`）、主包 `plugin/package.json` 版本、模板 `state.db` 为空库且敏感串 0 命中、文档包 3 个文件。也可以 `--verify-only` 只校验已有产物。
 
 可选参数：
 - `--skip-data-pack`：不生成数据包（数据没变/不需要时）
@@ -64,14 +64,14 @@ node scripts/build-portable-package.mjs `
 
 ```powershell
 git add -A
-git commit -m "release: v0.1.2"
+git commit -m "release: v0.1.3"
 git push
 ```
 
 然后上传（脚本自动创建/更新 tag `v<版本>`、Release、删除同名旧附件并上传新附件）：
 
 ```powershell
-node scripts/publish-release.mjs --dir "D:\下载\_release" --version 0.1.2
+node scripts/publish-release.mjs --dir "D:\下载\_release" --version 0.1.3
 ```
 
 - 凭据：环境变量 `GH_TOKEN` / `GITHUB_TOKEN`，没有则用本机 `git credential fill`（之前授权过即可）。
@@ -99,6 +99,6 @@ node scripts/publish-release.mjs --dir "D:\下载\_release" --version 0.1.2
 
 ## 七、以后对 AI 的说法
 
-> 按 `docs/RELEASE.md` 的打包发布流程，打包 v0.1.2 并上传 GitHub。
+> 按 `docs/RELEASE.md` 的打包发布流程，打包 v0.1.3 并上传 GitHub。
 
 AI 会：跑测试 → 打包到输出目录 → `git commit/push` → `publish-release.mjs` 上传 → 汇报 Release 链接和附件。
