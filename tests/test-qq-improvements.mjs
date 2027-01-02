@@ -268,7 +268,7 @@ try {
           },
           doubaoChat: { enabled: false },
           purpose: { enabled: false },
-          boredom: { dailyMax: 8, gapMinMs: 60000, gapMaxMs: 60000, idleThresholdMs: 900000, weights: { proactive: 100, purpose: 0, doubao: 0 }, quietStart: '00:00', quietEnd: '00:01' },
+          boredom: { dailyMax: 8, gapMinMs: 60000, gapMaxMs: 60000, idleThresholdMs: 900000, probability: 1, weights: { proactive: 100, purpose: 0, doubao: 0 }, quietStart: '00:00', quietEnd: '00:01' },
         },
       }),
     });
