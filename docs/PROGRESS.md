@@ -1947,3 +1947,11 @@
 - 保留【随机搭话】提示词（只在 `wakeReason === 'probability'` 时）：去掉「最近 N 句」措辞 →「先看下面的群聊消息：」；百分比仍按 `conservative.probability` 动态算；`qq_mark_read` / `qq_close_conversation` 照旧。
 - 测试：`tests/test-qq-probability-segment.mjs` → `tests/test-qq-probability-prompt.mjs`（窗口导出/设置已删；概率 prompt 有【随机搭话】无【这段群聊】；集成：概率唤醒有【未读消息】+【最近消息】、内联未读标 done、`qq_mark_read` 不接不发送）；`test-settings-schema` 400→399。run-all **61/61**、eval **55/55**、smoke OK。
 - 线上：pending==0 后 plugin disable→enable；qq ready connected pending 0；live config 不再有 probabilityContextCount；schema 无该字段。
+
+### 保守回复模式直呼对齐自由回复模式（直呼关键词）（2027-01-02 14:00）
+- 用户要求：保守模式「直呼相关」改成和自由回复模式一样，卡片设置也加上；两边独立；缺的从自由模式复制。
+- `lib/advanced/reply-modes/conservative.js`：`CONSERVATIVE_DEFAULTS.keywords = []`；`conservativeDirectInfo` 加直呼关键词匹配（中文/长词 `includes` 不分大小写；≤4 位纯字母数字按 `\b` 词边界——与 free 同一套规则，独立实现，读 `conservative.keywords`）；`promptSections` 在 `mustReply` 时加「【群聊消息】有人叫你 / 在对你说话：请回复消息。」（与 free 直呼一致）。
+- `lib/advanced/reply-modes/index.js`：`normalizeConservativeSettings` 归一 keywords（数组 / 逗号空白分隔字符串、trim 去重，同 free）；`normalizeReplyModeSettings` 在 conservative 首次没有 keywords 时从 `sv.free.keywords` 复制一份（新数组，只复制一次；之后两边独立，改 free 不影响 conservative，显式 `[]` 不被覆盖）。
+- `lib/settings-schema.js`：`conservative.keywords`（list，label「直呼关键词」，hint 同 free）加在保守参数卡「引用回复（直呼）」下方；四个直呼开关补上同款 hint；字段数 399→400。
+- 测试：新增 `tests/test-qq-conservative-direct.mjs`（默认值 / schema、字符串归一、首次从 free 复制且独立、关键词闸门：中文 / 短 ASCII 词边界 / 长词 / 大小写 / free 关键词不唤醒保守；mustReply 提示词；集成：关键词直呼 → 完整 prompt 带「请回复消息」）；`test-settings-schema` 399→400。run-all **62/62**、eval **55/55**、smoke OK。
+- 线上：pending==0 后 plugin disable→enable；qq ready connected pending 0、voice ready gsv ok；live config 的 conservative.keywords 已从 free 复制为同一份 18 个词，并 POST `/api/settings` 持久化到 config.json（18 词）；schema 返回 conservative.keywords（400 字段）；无头 Edge 实测「保守回复模式参数」卡出现「直呼关键词」输入框（18 个词）+ 四个直呼开关 hint。
