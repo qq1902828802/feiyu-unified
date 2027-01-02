@@ -1972,3 +1972,10 @@
 - `qq-boredom.js`：`boredomLastActivity` 只统计 free 会话的 messages/outbox/conversations 时间（conservative/silent 群活动不计入 15 分钟空闲判断）。
 - 测试：新增 `tests/test-qq-boredom-scope.mjs`；`test-qq-conversation-modes` 加静默闸门/路由/集成；`test-qq-improvements` 无聊夹具显式 free + 目标排除集成；`test-settings-schema` 加 silent 选项/perGroup 接受。run-all **62/63**（唯一失败是既有 docs/PROGRESS.md 脱敏检查）。
 - 线上：reload 后 9 模块 ready、体检 36/36。perGroup 未动（715548955 / 1064722459=conservative，<群号> 跟默认 free）。
+
+## 发布 v0.1.3（2027-01-03 01:45）
+- 版本与文档：`package.json` 0.1.2 → **0.1.3**；`README.md` Release 链接/附件名 → v0.1.3、测试数 60 → 63；`docs/RELEASE.md` 版本示例 0.1.3、测试数 63/63。提交 `aa6b516`（release: v0.1.3）已推送（连同前一个 `2bbace9` 修复提交）。
+- 发版前修：`docs/PROGRESS.md` 两处真实号码（主人 QQ / 群号）换成占位符 → 脱敏扫描 0 命中，`test-package-artifact` 恢复通过；`test-qq-improvements` 第 7 段 boredom 测试补 `probability: 1`（原默认 0.5 → 50% 偶发失败）；`sing-previews/_src/let_me_go_79-115/{result,source_metadata}.json` 的 source_path 等含本机用户名的路径前缀改成 `<USERPROFILE>`（数据目录内改，未进 git）。
+- 测试：`node tests/run-all.mjs` **63/63**。
+- 打包自检（真实数据目录 + 真实权重，密码从本机 `self-identity.json` 的 userId 读取、仅环境变量传入）：`release-check.mjs` **14/14 通过**；主包 `SurfCore-main-v0.1.3.zip` 866.8 MB（manifest 4645 文件 / 条目 5220，plugin 版本 0.1.3）；数据整包 `SurfCore-baimi-data-pack.zip` 24.0 MB（303 文件，AES-256，当前角色 char-xiaojingyu）；文档包 `SurfCore-docs-v0.1.3.zip` 16.3 KB（3 文件）；模板 state.db 6 表全 0 行、敏感串 0 命中；产物级脱敏扫描 0 命中。
+- 发布：tag `v0.1.3` → `aa6b516379b7633200dd8949e1714ced7bf7371c`，Release https://github.com/qq1902828802/feiyu-unified/releases/tag/v0.1.3 已创建，3 个附件 uploaded（API 复核：main 908,888,087 / data 25,126,302 / docs 16,699 bytes）；Release 说明含 v0.1.2 以来的更新摘要（双回复模式/静默模式/无聊排除/表情包提示/花铃音色）。
